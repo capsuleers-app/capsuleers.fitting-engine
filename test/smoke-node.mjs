@@ -3,7 +3,7 @@
  * from an EFT string with ZERO setup (bundled SDE, default All-V skills).
  */
 import { computeFromEft, loadBundledDataset, buildAllVSkillProfile } from '../dist/node.js'
-import { computeFit } from '../dist/index.js'
+import { computeFit, parseEft } from '../dist/index.js'
 
 const EFT = `[Rifter, Smoke Test]
 
@@ -90,6 +90,74 @@ if (warnings.length) console.log(`   (parse warnings: ${warnings.length} — ${w
     check('Bifrost velocity, two bursts', near(bif.navigation.maxVelocity, 3396.3656114913547), bif.navigation.maxVelocity.toFixed(3))
     const eos = run('Eos', [['Sensor Booster II', 'ACTIVE'], ['Presidential Information Command Burst', 'ACTIVE', 'Sensor Optimization Charge'], ['Information Command Burst II', 'ACTIVE', 'Sensor Optimization Charge']])
     check('Eos scan res, two Sensor Optimization', near(eos.targeting.scanResolution, 447.19895873642616), eos.targeting.scanResolution.toFixed(3))
+
+    // Overload: the bonus comes ONLY from the category-5 dogma effects
+    // (overloadSelfSpeedBonus 3175, overloadRofBonus 3001, ...) with pyfa's
+    // stacking. A legacy handler used to apply it a second time unpenalised
+    // (overheated MWD +50% +50%: Khizriel "Hyper" 6668 m/s instead of 4574).
+    // Twin of fitengine/bundle/overload_test.go.
+    const mwdOh = run('Khizriel', [['50MN Microwarpdrive II', 'OVERLOAD']])
+    check('Khizriel velocity, MWD overheated', near(mwdOh.navigation.maxVelocity, 2420.6643462469733), mwdOh.navigation.maxVelocity.toFixed(3))
+    const vulcan = (state) => ['220mm Vulcan AutoCannon II', state, 'Barrage M']
+    const gunsOn = run('Khizriel', [vulcan('ACTIVE'), vulcan('ACTIVE')])
+    check('Khizriel DPS, guns active', near(gunsOn.offense.weaponDps, 97.41208451523745), gunsOn.offense.weaponDps.toFixed(3))
+    const gunsOh = run('Khizriel', [vulcan('OVERLOAD'), vulcan('OVERLOAD')])
+    check('Khizriel DPS, guns overheated', near(gunsOh.offense.weaponDps, 112.02389719252307), gunsOh.offense.weaponDps.toFixed(3))
+    const hyper = `[Khizriel, Hyper]
+
+Domination Gyrostabilizer
+Domination Gyrostabilizer
+Domination Tracking Enhancer
+Domination Tracking Enhancer
+Damage Control II
+Nanofiber Internal Structure II
+
+50MN Microwarpdrive II
+Multispectrum Shield Hardener II
+X-Large Ancillary Shield Booster, Navy Cap Booster 400
+Small Capacitor Booster II, Navy Cap Booster 400
+Dark Blood Warp Disruptor
+
+220mm Vulcan AutoCannon II, Barrage M
+220mm Vulcan AutoCannon II, Barrage M
+220mm Vulcan AutoCannon II, Barrage M
+Skirmish Command Burst II, Rapid Deployment Charge
+220mm Vulcan AutoCannon II, Barrage M
+220mm Vulcan AutoCannon II, Barrage M
+220mm Vulcan AutoCannon II, Barrage M
+
+Medium Processor Overclocking Unit I
+Medium EM Shield Reinforcer I
+Medium Polycarbon Engine Housing II
+
+
+Acolyte II x5
+Hornet II x5
+Valkyrie II x5
+
+
+Mid-grade Snake Alpha
+Mid-grade Snake Beta
+Mid-grade Snake Gamma
+Mid-grade Snake Delta
+Mid-grade Snake Epsilon
+Mid-grade Snake Omega
+Zor's Custom Navigation Hyper-Link
+
+Starsi Blast! Classic
+Agency 'Overclocker' SB9 Dose IV
+`
+    const hyperActive = new Set(['Skirmish Command Burst II', 'Multispectrum Shield Hardener II', 'Damage Control II', '220mm Vulcan AutoCannon II'])
+    const nameOf = (id) => { for (const b of Object.values(ds.typesByBucket)) { const t = b.get(id); if (t) return t.name } return '' }
+    for (const [mwdState, want] of [['ACTIVE', 3246.1039838852425], ['OVERLOAD', 4573.782877007512]]) {
+        const { fit: hf } = parseEft(hyper, ds)
+        for (const m of hf.modules) {
+            const n = nameOf(m.typeID)
+            m.state = n === '50MN Microwarpdrive II' ? mwdState : hyperActive.has(n) ? 'ACTIVE' : 'ONLINE'
+        }
+        const v = computeFit(hf, ds, { skillProfile: allV }).derived.navigation.maxVelocity
+        check(`Khizriel Hyper velocity, MWD ${mwdState}`, hf.implants.length === 7 && hf.boosters.length === 2 && near(v, want), v.toFixed(3))
+    }
 }
 
 console.log(`\nBatteries-included smoke: ${fails === 0 ? 'ALL PASS' : fails + ' FAILED'}`)

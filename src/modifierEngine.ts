@@ -2225,40 +2225,6 @@ export function buildEcmProjectionReport(
 }
 
 // =============================================================================
-// Overheat / Overload bonuses. When a module is in state OVERLOAD, Pyfa
-// applies a set of `overload*Bonus` attributes from the module to the
-// corresponding base attributes via PostPercent. The handler runs after
-// all other passes so the percent applies to the FULLY-MODIFIED base.
-// Each pair below: (source attr on module, target attr on module).
-// =============================================================================
-
-const OVERHEAT_PAIRS: ReadonlyArray<readonly [number, number]> = [
-    [1205, 51],   // overloadRofBonus → rate of fire (speed). Negative value = faster.
-    [1210, 64],   // overloadDamageModifier → damageMultiplier. Positive = more damage.
-    [1223, 20],   // overloadSpeedFactorBonus → speedFactor (prop mods). Positive = more boost.
-    [1181, 73],   // overloadDurationBonus → duration (e.g. armor reps fast cycle). Negative = faster.
-    [1230, 84],   // overloadArmorDamageAmount → armorDamageAmount (rep amount). Positive = more rep.
-    [1153, 68],   // overloadShieldBonus → shieldBonus (shield boost amount). Positive = more boost.
-]
-
-export function applyLegacyOverload(ctx: FitContext): void {
-    for (const mod of ctx.modules) {
-        if (mod.state !== 'OVERLOAD') continue
-        for (const [srcAttr, tgtAttr] of OVERHEAT_PAIRS) {
-            const bonus = mod.getBase(srcAttr) ?? 0
-            if (bonus === 0) continue
-            mod.addAffliction(tgtAttr, {
-                sourceKind: 'module',
-                sourceID: mod.id,
-                operation: 'PostPercent',
-                value: bonus / 100,
-                stackingGroup: null,
-            })
-        }
-    }
-}
-
-// =============================================================================
 // Marauder Bastion Module (effect 6658). Active mode that simultaneously:
 //  1. Multiplies all 12 ship resonances by source resonance attrs.
 //  2. Boosts large-turret range/falloff/ROF.
@@ -2655,10 +2621,10 @@ const OPERATION_BY_DBUFF_NAME: Record<string, ModifierOperation> = {
  * carries them too (as in game). Port of pyfa `Fit.addCommandBonus` +
  * `__runCommandBoosts`: ONE entry per warfareBuffID across the whole fit,
  * replaced only by a strictly larger |value| (first wins ties), so two bursts
- * with the same charge don't add up. Must run AFTER applyLegacyOverload and
- * BEFORE applyLegacyPropMods: pyfa applies command boosts at the end of the
- * 'normal' runTime and the AB/MWD effects (6730/6731) are runTime 'late', so
- * Rapid Deployment (speedFactor) feeds max velocity.
+ * with the same charge don't add up. Must run BEFORE applyLegacyPropMods:
+ * pyfa applies command boosts at the end of the 'normal' runTime and the
+ * AB/MWD effects (6730/6731) are runTime 'late', so Rapid Deployment
+ * (speedFactor) feeds max velocity.
  */
 export function applyLegacyCommandBursts(ctx: FitContext): void {
     const bonuses = new Map<number, { value: number; mod: ItemState }>()
