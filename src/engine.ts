@@ -328,6 +328,11 @@ export function computeFit(
     // would still be calculated against the unheated speedFactor.
     applyLegacyOverload(ctx)
 
+    // Command bursts BEFORE the propmods: pyfa applies command boosts at the
+    // end of the 'normal' runTime, AB/MWD (6730/6731) are 'late' and read the
+    // already-boosted speedFactor (Rapid Deployment).
+    applyLegacyCommandBursts(ctx)
+
     // Legacy AB/MWD propulsion bonus — runs AFTER all skills/modules
     // because the formula uses the FULLY-MODIFIED module thrust + ship
     // mass. Effects 6730/6731 are pre-expression in the SDE so the
@@ -348,7 +353,6 @@ export function computeFit(
     applyLegacyCapitalEhe(ctx)
     applyLegacyHicBubble(ctx)
     applyLegacyMjdSigBloom(ctx)
-    applyLegacyCommandBursts(ctx)
     applyLegacyCapBoosterInjection(ctx)
     applyLegacyDoomsdaySelfEffects(ctx)
     applyLegacyBastion(ctx)
