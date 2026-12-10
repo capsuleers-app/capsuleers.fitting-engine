@@ -64,6 +64,32 @@ if (warnings.length) console.log(`   (parse warnings: ${warnings.length} — ${w
     check('Penitence drone control range', near(pen.drones.controlRange / 1000, 97.5), pen.drones.controlRange / 1000)
     const her = run('Herald', [['Small Focused Pulse Laser II', 'ACTIVE', 'Imperial Navy Multifrequency S']])
     check('Herald DPS', near(her.offense.totalDps, 124.693), her.offense.totalDps.toFixed(3))
+
+    // Command Bursts on the fit itself (pyfa Fit.addCommandBonus): only when
+    // ACTIVE/OVERLOAD, one entry per warfareBuffID (largest |value|), applied
+    // before AB/MWD (runTime 'late'). Twin of fitengine/bundle/command_burst_test.go.
+    const mwd = ['50MN Microwarpdrive II', 'ACTIVE']
+    const skirm = (state, charge, name = 'Presidential Skirmish Command Burst') => [name, state, charge]
+    for (const [label, mods, vel] of [
+        ['no burst', [mwd], 1697.1095641646486],
+        ['Rapid Deployment active', [mwd, skirm('ACTIVE', 'Rapid Deployment Charge')], 2022.7092161016947],
+        ['Rapid Deployment online', [mwd, skirm('ONLINE', 'Rapid Deployment Charge')], 1697.1095641646486],
+        ['Rapid Deployment overheated', [mwd, skirm('OVERLOAD', 'Rapid Deployment Charge')], 2022.7092161016947],
+        ['Rapid Deployment + AB', [['10MN Afterburner II', 'ACTIVE'], skirm('ACTIVE', 'Rapid Deployment Charge')], 719.2465572033899],
+        ['two Rapid Deployment', [mwd, skirm('ACTIVE', 'Rapid Deployment Charge'), skirm('ACTIVE', 'Rapid Deployment Charge', 'Skirmish Command Burst II')], 2022.7092161016947],
+    ]) {
+        const r = run('Khizriel', mods)
+        check(`Khizriel velocity, ${label}`, near(r.navigation.maxVelocity, vel), r.navigation.maxVelocity.toFixed(3))
+    }
+    const ev2 = run('Khizriel', [mwd, skirm('ACTIVE', 'Evasive Maneuvers Charge'), skirm('ACTIVE', 'Evasive Maneuvers Charge', 'Skirmish Command Burst I')])
+    check('Khizriel agility, two Evasive', Math.abs(ev2.navigation.agility - 0.353446875) < 1e-6, ev2.navigation.agility)
+    check('Khizriel signature, two Evasive', near(ev2.targeting.signatureRadius, 1148.203125), ev2.targeting.signatureRadius)
+    const ev2r = run('Khizriel', [mwd, skirm('ACTIVE', 'Evasive Maneuvers Charge', 'Skirmish Command Burst I'), skirm('ACTIVE', 'Evasive Maneuvers Charge')])
+    check('Khizriel agility, weaker Evasive first', Math.abs(ev2r.navigation.agility - 0.353446875) < 1e-6, ev2r.navigation.agility)
+    const bif = run('Bifrost', [['5MN Microwarpdrive II', 'ACTIVE'], skirm('ACTIVE', 'Rapid Deployment Charge', 'Skirmish Command Burst II'), skirm('ACTIVE', 'Evasive Maneuvers Charge', 'Skirmish Command Burst II')])
+    check('Bifrost velocity, two bursts', near(bif.navigation.maxVelocity, 3396.3656114913547), bif.navigation.maxVelocity.toFixed(3))
+    const eos = run('Eos', [['Sensor Booster II', 'ACTIVE'], ['Presidential Information Command Burst', 'ACTIVE', 'Sensor Optimization Charge'], ['Information Command Burst II', 'ACTIVE', 'Sensor Optimization Charge']])
+    check('Eos scan res, two Sensor Optimization', near(eos.targeting.scanResolution, 447.19895873642616), eos.targeting.scanResolution.toFixed(3))
 }
 
 console.log(`\nBatteries-included smoke: ${fails === 0 ? 'ALL PASS' : fails + ' FAILED'}`)

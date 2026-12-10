@@ -2650,7 +2650,18 @@ const OPERATION_BY_DBUFF_NAME: Record<string, ModifierOperation> = {
     PostAssignment: 'PostAssign',
 }
 
+/**
+ * Active Command Bursts loaded with a buff charge, applied to the fit that
+ * carries them too (as in game). Port of pyfa `Fit.addCommandBonus` +
+ * `__runCommandBoosts`: ONE entry per warfareBuffID across the whole fit,
+ * replaced only by a strictly larger |value| (first wins ties), so two bursts
+ * with the same charge don't add up. Must run AFTER applyLegacyOverload and
+ * BEFORE applyLegacyPropMods: pyfa applies command boosts at the end of the
+ * 'normal' runTime and the AB/MWD effects (6730/6731) are runTime 'late', so
+ * Rapid Deployment (speedFactor) feeds max velocity.
+ */
 export function applyLegacyCommandBursts(ctx: FitContext): void {
+    const bonuses = new Map<number, { value: number; mod: ItemState }>()
     for (const mod of ctx.modules) {
         if (mod.state !== 'ACTIVE' && mod.state !== 'OVERLOAD') continue
         let isBurst = false
@@ -2668,9 +2679,11 @@ export function applyLegacyCommandBursts(ctx: FitContext): void {
             if (buffID === 0) continue
             const value = mod.getFinal(valueAttr, 0)
             if (value === 0) continue
-            applyCommandBuff(buffID, value, mod, ctx)
+            const prev = bonuses.get(buffID)
+            if (!prev || Math.abs(prev.value) < Math.abs(value)) bonuses.set(buffID, { value, mod })
         }
     }
+    for (const [buffID, b] of bonuses) applyCommandBuff(buffID, b.value, b.mod, ctx)
 }
 
 function applyCommandBuff(
