@@ -30,9 +30,11 @@ capacitor, navigation, targeting, fitting, projected, structure).
   the attributes it forwards: implants precede modules (the 'Xyston' rigging
   implants trim a rig's `drawback`), and `RUNTIME_EARLIEST_EFFECT_IDS` (pyfa
   `runTime='earliest'`, the Rig Synchronizer set count) runs for all modules
-  first, so module order cannot change a synchronizer's bonus. Command bursts run after the
-  overload and BEFORE the propmods (Rapid Deployment feeds velocity), one entry per warfareBuffID
-  like pyfa's `addCommandBonus`.
+  first, so module order cannot change a synchronizer's bonus. Command bursts run BEFORE the
+  propmods (Rapid Deployment feeds velocity), one entry per warfareBuffID like pyfa's
+  `addCommandBonus`. Overload: ONLY the category-5 dogma effects (`appliesAtState`), no legacy
+  handler (it doubled them: overheated MWD +50% +50%). Fixtures and the diff corpus never overheat:
+  covered by the Overload cases of `test/smoke-node.mjs`.
 - `modifierEngine.ts` — the dispatcher. `applySourceItem` + `applyOneModifier`
   for SDE `modifierInfo`, ~85 `applyLegacy*` hardcoded handlers, plus the
   scaling/stacking decision tables:

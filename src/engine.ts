@@ -60,7 +60,6 @@ import {
     applyLegacyMjdSigBloom,
     applyLegacyDisintegratorSpool,
     applyLegacyMutadaptiveSpool,
-    applyLegacyOverload,
     applyLegacyProjectionEwar,
     applyLegacyPropMods,
     applyLegacyRAH,
@@ -322,11 +321,9 @@ export function computeFit(
     for (const f of fighters) applySourceItem(f, ctx, dataset)
     if (mode) applySourceItem(mode, ctx, dataset)
 
-    // Overheat first so the propmod handler (which reads
-    // `speedFactor` from each MWD/AB) sees the OVERLOAD bonus already
-    // baked in. Without this ordering, an overheated MWD's speed boost
-    // would still be calculated against the unheated speedFactor.
-    applyLegacyOverload(ctx)
+    // No overload handler: OVERLOAD bonuses are the category-5 dogma
+    // effects (overloadSelf*), already applied above with pyfa's stacking;
+    // re-applying them here doubled them (overheated MWD at +50% +50%).
 
     // Command bursts BEFORE the propmods: pyfa applies command boosts at the
     // end of the 'normal' runTime, AB/MWD (6730/6731) are 'late' and read the
