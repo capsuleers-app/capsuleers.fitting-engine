@@ -16,7 +16,7 @@ Leggi se tocchi `test/`, `test/diff/known-diffs.mjs`, l'oracle pyfa, `PYFA_REF`,
    |---|---|---|
    | `generated` | 4 synthetic fits for every published ship (`fit-generator.mjs`) | 1 720 fits |
    | `workbench` | 2-3 REAL fits per hull, published by capsuleers on EVE Workbench | 913 fits / 328 hulls |
-   | `implants` | every implant SET + every ship-affecting booster, drawbacks off AND on | 1 870 fits |
+   | `implants` | every implant SET + every ship-affecting booster, drawbacks off AND on | 1 905 fits |
 
    The generated corpus is built by OUR OWN slot/charge predicates, so on its
    own it only exercises what we already believe fits. The other two exist
@@ -46,9 +46,11 @@ Leggi se tocchi `test/`, `test/diff/known-diffs.mjs`, l'oracle pyfa, `PYFA_REF`,
 | suite | corpus | result |
 |---|---|---|
 | `test:pyfa` | 23 hand-curated fits vs pyfa screenshots | **662 / 0** |
-| `diff --source=generated` | 1 720 synthetic fits, every published hull | **1 720 / 1 720** |
+| `diff --source=generated` | 1 720 synthetic fits, every published hull | **1 719 / 1 720** (1 skipped as SDE drift) |
 | `diff --source=workbench` | 913 real published fits, 328 hulls | **913 / 913** |
-| `diff --source=implants` | 1 870 implant-set / booster fits | **1 870 / 1 870** |
+| `diff --source=implants` | 1 905 implant-set / booster fits | **1 905 / 1 905** |
+
+Table measured at SDE 3820848 / pyfa `42df937` (see below for the skipped fit).
 
 Measured at SDE 3693310 / pyfa `b79cd90`: `known-diffs.mjs` is EMPTY. The last
 entry (a Griffin Navy Issue held cap-stable at ~1.1 % by an amortised cap
@@ -67,6 +69,22 @@ drift (98845). There is no newer pyfa to pin yet; it clears when pyfa updates it
 staticdata. Not a `known-diffs` entry. Since then the harness also declares
 **attribute drift** (below): the run reads 4497/4503 with 0 unexpected diffs and
 6 fits skipped as SDE drift (97955: cpu, maxRange, speedFactor; 98845 absent).
+
+At SDE 3820848 (2026-12-11) with pin `42df937` (= pyfa master, staticdata client
+3798390, which carries 97955 at 16 CPU and 98845) `--source=all` reads 4537/4538,
+0 unexpected, `known-diffs` still empty, the same in the Go twin. The one fit
+skipped is real staticdata lag again: CCP added `rigSetTrueSanshaModule` (6373)
+to 98828 True Sansha Large Shield Extender after pyfa's snapshot (Bustard `mixed`).
+It clears when pyfa next refreshes its staticdata; not a `known-diffs` entry.
+With the previous bundle (3787317) the same pin skipped 11 fits instead
+(Perseverance rebalanced in 3798390). The pin also brought the Reactive Shield
+Hardener (effect 13096, True Sansha 98817): pyfa runs it and the armor RAH (4928)
+through one helper, `eos/utils/reactiveHardener.py`, ported as `applyLegacyRAH`
+over both layers, including pyfa's `round(avg, 3)` of the averaged profile
+(without it a looping profile, e.g. RSH + EM + Multispectrum hardeners, read
+~0.02 pp of shield resist off the oracle). No generated fit carries 98817, so it
+was checked ad hoc: 42 fits (6 hulls × 7 combinations with DCU, hardeners, two
+RSH, offline, RAH) equal pyfa at 1e-4 in both repos.
 
 **Attribute drift** (same rule in the Go twin, `tools/diff/drift.go`;
 here `test/diff/attr-drift.mjs`, oracle op `attrs`): for every type of a compared

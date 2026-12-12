@@ -3321,14 +3321,26 @@ export function applyLegacyDisintegratorSpool(ctx: FitContext, spoolPercent: num
 }
 
 // =============================================================================
-// Reactive Armor Hardener (RAH) — effect 4928, dynamic adaptation loop.
+// Reactive hardeners — armor (RAH, effect 4928) and shield (effect 13096),
+// dynamic adaptation loop.
 // =============================================================================
 
-/** RAH effect ID. Verified against Pyfa Effect4928. */
-const RAH_EFFECT_ID = 4928
+/**
+ * Reactive hardener effect → the tank layer it adapts, as the four ship
+ * resonance attributes in EM / Thermal / Kinetic / Explosive order (the order
+ * pyfa's loop indexes). Verified against pyfa `eos/utils/reactiveHardener.py`
+ * (`applyReactiveHardener(fit, module, 'armor' | 'shield')`), which Effect4928
+ * and Effect13096 (adaptiveShieldHardener, Reactive Shield Hardener) share.
+ * Shield IDs are not numbered in that order: 271 EM, 274 Th, 273 Kin, 272 Exp.
+ */
+const REACTIVE_HARDENER_LAYERS: ReadonlyArray<{ effectID: number; resonances: readonly [number, number, number, number] }> = [
+    { effectID: 4928,  resonances: [ATTR_ARMOR_EM_RES, ATTR_ARMOR_THERM_RES, ATTR_ARMOR_KIN_RES, ATTR_ARMOR_EXP_RES] },
+    { effectID: 13096, resonances: [ATTR_SHIELD_EM_RES, ATTR_SHIELD_THERM_RES, ATTR_SHIELD_KIN_RES, ATTR_SHIELD_EXP_RES] },
+]
 
 /**
- * Reactive Armor Hardener dynamic adaptation. RAHs cycle through
+ * Reactive hardener dynamic adaptation (armor RAH and, with the same
+ * algorithm on the shield resonances, the Reactive Shield Hardener). RAHs cycle through
  * resistance distributions, shifting strongest resonance towards the
  * incoming damage type. Without this, an armor fit's EHP-vs-profile is
  * computed against the static base resonances — wildly wrong for any
@@ -3349,6 +3361,23 @@ const RAH_EFFECT_ID = 4928
  *   7. Push a stack-penalised PostMul affliction on each ship resonance
  *      attribute with the averaged value.
  */
+/**
+ * Python's `round(x, 3)`: the exact binary value rounded to 3 decimals, ties to
+ * even. `toFixed` rounds the exact value too but sends ties up, so an exact
+ * tie (only dyadic values such as 0.5625 can be one) is resolved by hand from
+ * the full decimal expansion (`toFixed(60)` holds every digit of a resonance).
+ */
+function pyRound3(x: number): number {
+    const exact = Math.abs(x).toFixed(60)
+    const dot = exact.indexOf('.')
+    if (/^50*$/.test(exact.slice(dot + 4))) {
+        const lo = Math.trunc(Math.abs(x) * 1000)
+        const even = lo % 2 === 0 ? lo : lo + 1
+        return Math.sign(x) * even / 1000
+    }
+    return Number(x.toFixed(3))
+}
+
 export function applyLegacyRAH(
     ctx: FitContext,
     damageProfile: { em: number; thermal: number; kinetic: number; explosive: number } | null,
@@ -3358,14 +3387,16 @@ export function applyLegacyRAH(
 
     for (const mod of ctx.modules) {
         if (mod.state !== 'ACTIVE' && mod.state !== 'OVERLOAD') continue
-        if (!mod.effectIDs.has(RAH_EFFECT_ID)) continue
+        const layer = REACTIVE_HARDENER_LAYERS.find(l => mod.effectIDs.has(l.effectID))
+        if (!layer) continue
+        const [resEm, resTherm, resKin, resExp] = layer.resonances
 
         const ship = ctx.ship
         const baseDamageTaken = [
-            damageProfile.em        * ship.getFinal(ATTR_ARMOR_EM_RES,    1),
-            damageProfile.thermal   * ship.getFinal(ATTR_ARMOR_THERM_RES, 1),
-            damageProfile.kinetic   * ship.getFinal(ATTR_ARMOR_KIN_RES,   1),
-            damageProfile.explosive * ship.getFinal(ATTR_ARMOR_EXP_RES,   1),
+            damageProfile.em        * ship.getFinal(resEm,    1),
+            damageProfile.thermal   * ship.getFinal(resTherm, 1),
+            damageProfile.kinetic   * ship.getFinal(resKin,   1),
+            damageProfile.explosive * ship.getFinal(resExp,   1),
         ]
 
         const resistanceShift = (mod.getFinal(ATTR_RAH_RESISTANCE_SHIFT, 0) || 6) / 100
@@ -3373,10 +3404,10 @@ export function applyLegacyRAH(
         // Initial RAH resonances (per-cycle shift magnitudes, unmodified
         // by the ship — this is the RAH module's own armor*Resonance attrs).
         const rahResistance = [
-            mod.getBase(ATTR_ARMOR_EM_RES)    ?? 1,
-            mod.getBase(ATTR_ARMOR_THERM_RES) ?? 1,
-            mod.getBase(ATTR_ARMOR_KIN_RES)   ?? 1,
-            mod.getBase(ATTR_ARMOR_EXP_RES)   ?? 1,
+            mod.getBase(resEm)    ?? 1,
+            mod.getBase(resTherm) ?? 1,
+            mod.getBase(resKin)   ?? 1,
+            mod.getBase(resExp)   ?? 1,
         ]
 
         const cycles: number[][] = []
@@ -3445,7 +3476,11 @@ export function applyLegacyRAH(
             avg[2]! += c[2]!
             avg[3]! += c[3]!
         }
-        for (let i = 0; i < 4; i++) avg[i] = avg[i]! / loopCycles.length
+        // pyfa rounds the averaged profile to 3 decimals (`round(x, 3)`) before
+        // applying it; a profile that loops without settling (e.g. a Reactive
+        // Shield Hardener next to EM + Multispectrum hardeners) otherwise read
+        // ~0.02 pp of shield resist off the oracle.
+        for (let i = 0; i < 4; i++) avg[i] = pyRound3(avg[i]! / loopCycles.length)
 
         // Push the averaged multipliers onto the ship's armor resonances.
         //
@@ -3459,10 +3494,10 @@ export function applyLegacyRAH(
         // overshooting Pyfa's armor resists by ~0.4 pp on every fit
         // running RAH (Legion: 82.6 % thermal vs Pyfa 82.2 %).
         const targets: ReadonlyArray<readonly [number, number]> = [
-            [avg[0]!, ATTR_ARMOR_EM_RES],
-            [avg[1]!, ATTR_ARMOR_THERM_RES],
-            [avg[2]!, ATTR_ARMOR_KIN_RES],
-            [avg[3]!, ATTR_ARMOR_EXP_RES],
+            [avg[0]!, resEm],
+            [avg[1]!, resTherm],
+            [avg[2]!, resKin],
+            [avg[3]!, resExp],
         ]
         for (const [factor, tgtAttr] of targets) {
             ctx.ship.addAffliction(tgtAttr, {

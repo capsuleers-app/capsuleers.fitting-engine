@@ -60,6 +60,10 @@ capacitor, navigation, targeting, fitting, projected, structure).
 - `stackingPenalised.ts` — **GENERATED** (`npm run stacking:build`, from the
   PINNED pyfa under `.pyfa`): which `(effect, attribute, receiver)` triples pyfa
   stack-penalises, in which `penaltyGroup`, and which source kinds it exempts.
+  A handler that calls a helper effects.py imports (`from eos.X import f`) is
+  analysed with the helper's body appended: since pyfa 42df937 both reactive
+  hardeners (4928 armor, 13096 shield) are a single `applyReactiveHardener(...)`
+  call into `eos/utils/reactiveHardener.py`, and reading effects.py alone lost them.
   The penalty is a property of the CALL, not of the attribute: pyfa writes
   `stackingPenalties=True` one boost at a time, and only **403 of its 2 799**
   attribute-boosting calls penalise. This engine used to penalise every modifier

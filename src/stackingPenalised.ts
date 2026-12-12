@@ -5,8 +5,8 @@
  * never describe two different pyfa versions.
  *
  * The penalty is a property of the CALL, not of the attribute: pyfa writes
- * `stackingPenalties=True` one boost at a time, and of its 2862 attribute-boosting
- * calls only 425 penalise, across 304 effects. Both coarser models are
+ * `stackingPenalties=True` one boost at a time, and of its 2882 attribute-boosting
+ * calls only 424 penalise, across 303 effects. Both coarser models are
  * wrong and both were measured: penalising everything that shares an attribute
  * made a Rokh with a Microwarpdrive and a Micro Jump Drive read 6 335 m of
  * signature radius against pyfa's 6 875, while penalising a whole effect because
@@ -322,13 +322,12 @@ export const STACKING_PENALISED: ReadonlyMap<number, readonly string[]> = new Ma
     [13010, ['64#default']],
     [13015, ['552#default']],
     [13020, ['6530#default']],
-    [13048, ['37#default']],
-    [13049, ['68#default']],
-    [13050, ['37#default']],
+    [13050, ['20#default']],
     [13070, ['64#default']],
     [13071, ['64#default']],
     [13072, ['64#default']],
     [13073, ['*#default']],
+    [13096, ['*#preMul']],
 ])
 
 /** Receiver classes used to qualify an ambiguous key. */

@@ -439,6 +439,8 @@ export const LEGACY_EFFECT_IDS: ReadonlyArray<LegacyEffectEntry> = [
     { id: 4492, name: null, handler: 'modifierEngine::applyLegacyDoomsdaySelfEffects (legacy DD)' },
     // Reactive Armor Hardener (modifierEngine applyLegacyRAH).
     { id: 4928, name: null, handler: 'modifierEngine::applyLegacyRAH' },
+    // Reactive Shield Hardener (modifierEngine applyLegacyRAH, shield layer).
+    { id: 13096, name: null, handler: 'modifierEngine::applyLegacyRAH (shield)' },
     // Ancillary Shield Booster (derived/tank.ts repairs).
     { id: 4936, name: null, handler: 'derived/tank::SHIELD_BOOSTING_FUELED' },
     // MJD signature bloom (modifierEngine applyLegacyMjdSigBloom).
