@@ -60,6 +60,8 @@ import {
     applyLegacyMjdSigBloom,
     applyLegacyDisintegratorSpool,
     applyLegacyMutadaptiveSpool,
+    applyLegacyRookieMiningDrone,
+    applyLegacyMiningDrone,
     applyLegacyProjectionEwar,
     applyLegacyPropMods,
     applyLegacyRAH,
@@ -80,6 +82,8 @@ import { computeTank } from './derived/tank'
 import { computeOffense, fighterAbilities } from './derived/offense'
 import { computeStructureMeta } from './derived/structure'
 import { droneCountActive, droneRemoteReps, moduleRemoteReps, remoteRepsTotals } from './derived/remoteReps'
+import { miningTotals, moduleMining } from './derived/mining'
+import { computeBombing } from './derived/bombing'
 import type {
     ComputedAttribute,
     ComputedFit,
@@ -359,6 +363,8 @@ export function computeFit(
     applyLegacyDoomsdaySelfEffects(ctx)
     applyLegacyBastion(ctx)
     applyLegacyMutadaptiveSpool(ctx, opts.spoolPercent ?? 1)
+    applyLegacyRookieMiningDrone(ctx)
+    applyLegacyMiningDrone(ctx)
     applyLegacyDisintegratorSpool(ctx, opts.disintegratorSpoolPercent ?? 1)
     applyLegacyFighterAbilities(ctx)
     // RAH adaptation runs LAST (Pyfa uses runtime='late' for this) so its
@@ -482,7 +488,9 @@ export function computeFit(
     // Snapshots first (ship, modules, drones, fighters), then the derived stats.
     const computedShip = snapshotMap(ship)
     const spool = opts.spoolPercent ?? 1
-    const computedModules: ComputedFit['modules'] = new Map(modules.map(m => [m.id, {
+    const computedModules: ComputedFit['modules'] = new Map(modules.map(m => {
+        const mining = moduleMining(m, dataset)
+        return [m.id, {
         fitModuleID: m.id,
         typeID: m.typeID,
         slotType: (m.slotType() ?? 'LO') as SlotType,
@@ -491,7 +499,10 @@ export function computeFit(
         effectiveCpu: m.getFinal(ATTR.CPU_USED, 0),
         effectivePower: m.getFinal(ATTR.POWER_USED, 0),
         remoteReps: moduleRemoteReps(m, dataset, spool),
-    }]))
+        miningYield: mining.yield,
+        miningDrain: mining.drain,
+    }]
+    }))
     const computedDrones: ComputedFit['drones'] = new Map(drones.map(d => [d.id, {
         fitDroneID: d.id,
         typeID: d.typeID,
@@ -508,6 +519,8 @@ export function computeFit(
     const derived: DerivedStats = {
         ...deriveStats(ctx, dataset, opts.damageProfile ?? null, fit, projectionReports),
         remoteReps: remoteRepsTotals(ctx, fit, spool),
+        mining: miningTotals(ctx, fit),
+        bombing: computeBombing(ctx.ship, dataset, opts.systemEffectTypeID ?? null),
     }
     // DPS per drone stack = its DRONE breakdown row (pyfa Drone.getDps, active drones).
     for (const b of derived.offense.breakdown) {
@@ -601,7 +614,7 @@ function deriveStats(
     damageProfile: DamageProfile | null,
     fit: Fit,
     projectionReports: ProjectedEffectReport[],
-): Omit<DerivedStats, 'remoteReps'> {
+): Omit<DerivedStats, 'remoteReps' | 'mining' | 'bombing'> {
     const ship = ctx.ship
 
     const slotUsed: Record<SlotType, number> = { HI: 0, MED: 0, LO: 0, RIG: 0, SUBSYSTEM: 0, SERVICE: 0 }

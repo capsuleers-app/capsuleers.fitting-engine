@@ -547,6 +547,11 @@ export const LEGACY_EFFECT_IDS: ReadonlyArray<LegacyEffectEntry> = [
     { id: 12174, name: null, handler: 'derived/offense::breacherContributionFor' },
     // Frigate MJD sig bloom.
     { id: 12126, name: null, handler: 'modifierEngine::applyLegacyMjdSigBloom (Frigate MJD)' },
+    // Mining yield (derived/mining.ts) and the drone handlers.
+    { id: 17,   name: null, handler: 'modifierEngine::applyLegacyMiningDrone + derived/mining (drone yield)' },
+    { id: 5030, name: null, handler: 'modifierEngine::applyLegacyRookieMiningDrone (drone miningAmount, not char 428)' },
+    { id: 67,   name: null, handler: 'derived/mining::moduleMining (miningAmount / cycle; reloadTime 1 s only with factorReload)' },
+    { id: 2726, name: null, handler: 'derived/mining::moduleMining (gas cloud scoops, no pyfa handler)' },
 ] as const
 
 // =============================================================================
@@ -630,10 +635,6 @@ export const OUT_OF_SCOPE_EFFECT_IDS: ReadonlyArray<LegacyEffectEntry> = [
     { id: 127,  name: null, handler: 'OUT-OF-SCOPE :: torpedoLaunching (charge marker; launchers use 101/9)' },
     { id: 104,  name: null, handler: 'OUT-OF-SCOPE :: fofMissileLaunching (charge marker; launchers use 101)' },
     { id: 2971, name: null, handler: 'OUT-OF-SCOPE :: bombLaunching (bomb charge marker; launchers use 101)' },
-    // ---- Mining yield (out-of-scope for headline EHP/DPS/cap parity) ----
-    { id: 17,   name: null, handler: 'OUT-OF-SCOPE :: mining (yield only; reach back if mining UI lands)' },
-    { id: 67,   name: null, handler: 'OUT-OF-SCOPE :: miningLaser (yield only)' },
-    { id: 2726, name: null, handler: 'OUT-OF-SCOPE :: miningClouds (yield only)' },
     // ---- NPC entity-only effects (used by NPC ships/structures, not player-fittable). ----
     { id: 6687, name: null, handler: 'OUT-OF-SCOPE :: npcEntityRemoteArmorRepairer' },
     { id: 6688, name: null, handler: 'OUT-OF-SCOPE :: npcEntityRemoteShieldBooster' },

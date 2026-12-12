@@ -394,6 +394,9 @@ export interface ModuleComputed {
     /** Outgoing remote repair per second at the current spool (HP/s, capacitor GJ/s); null when the
      *  module is not a remote repairer (pyfa Module.getRemoteReps). */
     remoteReps: RemoteRepRates | null
+    /** Mining yield and asteroid drain in m³/s; 0 when the module does not mine or is not active. */
+    miningYield: number
+    miningDrain: number
 }
 
 export interface DroneComputed {
@@ -532,6 +535,30 @@ export interface DerivedStats {
     moduleSnapshots: Record<string, ModuleAttrSnapshot>
     /** Outgoing remote repairs of modules + drones (pyfa Fit.getRemoteReps, "Remote Reps" view). */
     remoteReps: OutgoingRemoteReps
+    /** Mining yield/drain in m³/s of modules, drones and in total (pyfa Fit.calculatemining). */
+    mining: MiningStats
+    /** Bombs needed to kill the fit per damage type, index = Covert Ops level 0..5 (pyfa "Bombing" view). */
+    bombing: BombingStats
+}
+
+/** Yield and asteroid drain (yield + waste) in m³/s, pyfa Fit.calculatemining: modules (miners), drones
+ *  and total. Ore, gas and ice together, as in pyfa. */
+export interface MiningStats {
+    minerYield: number
+    minerDrain: number
+    droneYield: number
+    droneDrain: number
+    totalYield: number
+    totalDrain: number
+}
+
+/** Bombs needed to kill the fit (raw EHP of the damage type / applied bomb damage), index = Covert Ops
+ *  level 0..5 (pyfa "Bombing" view, without its ceil to 0.1). */
+export interface BombingStats {
+    em: number[]
+    thermal: number[]
+    kinetic: number[]
+    explosive: number[]
 }
 
 /** Remote repair per second: shield/armor/hull in HP/s, capacitor in GJ/s (pyfa RRTypes). */

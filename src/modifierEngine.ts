@@ -2544,6 +2544,55 @@ export function applyLegacyMutadaptiveSpool(ctx: FitContext, spoolPercent: numbe
     }
 }
 
+// Effect 5030 shipBonusMiningDroneAmountPercentRookie (Velator, Gnosis, ...): in the SDE it raises the
+// character's miningDroneAmountPercent, in pyfa it is a direct boost to the miningAmount of the drones
+// that require Mining Drone Operation (filteredItemBoost, no stacking).
+const ROOKIE_MINING_DRONE_EFFECT_ID = 5030
+const ATTR_ROOKIE_DRONE_BONUS = 1831
+const SKILL_MINING_DRONE_OPERATION = 3438
+
+/** pyfa Effect5030. */
+export function applyLegacyRookieMiningDrone(ctx: FitContext): void {
+    if (!ctx.ship.effectIDs.has(ROOKIE_MINING_DRONE_EFFECT_ID)) return
+    const bonus = ctx.ship.getFinal(ATTR_ROOKIE_DRONE_BONUS, 0)
+    if (bonus === 0) return
+    for (const d of ctx.drones) {
+        if (!itemRequiresSkill(d, SKILL_MINING_DRONE_OPERATION)) continue
+        d.addAffliction(ATTR_MINING_AMOUNT, {
+            sourceKind: 'ship',
+            sourceID: ctx.ship.id,
+            operation: 'PostPercent',
+            value: bonus / 100,
+            stackingGroup: null,
+        })
+    }
+}
+
+// Effect 17 `mining` of the mining drones (empty modifierInfo in the SDE).
+const MINING_DRONE_EFFECT_ID = 17
+const ATTR_MINING_AMOUNT = 77
+const ATTR_MINING_DRONE_AMOUNT_PERCENT = 428
+
+/** pyfa Effect17: drone miningAmount × miningDroneAmountPercent/100 (passive; nothing when the attribute is
+ *  0). Eager reads: after everything that touches miningDroneAmountPercent. Absent = SDE default (100):
+ *  today no modifier reaches it on drones (the Drone Interfacing skill acts on miningAmount directly in
+ *  the SDE), so the multiplier is 1. */
+export function applyLegacyMiningDrone(ctx: FitContext): void {
+    const def = ctx.dataset?.attributes.get(ATTR_MINING_DRONE_AMOUNT_PERCENT)?.defaultValue ?? 0
+    for (const d of ctx.drones) {
+        if (!d.effectIDs.has(MINING_DRONE_EFFECT_ID)) continue
+        const pct = d.getFinal(ATTR_MINING_DRONE_AMOUNT_PERCENT, def)
+        if (pct === 0 || pct === 100) continue
+        d.addAffliction(ATTR_MINING_AMOUNT, {
+            sourceKind: 'drone',
+            sourceID: d.id,
+            operation: 'PostMul',
+            value: pct / 100,
+            stackingGroup: null,
+        })
+    }
+}
+
 // =============================================================================
 // Doomsday self-effects (effects 6201/6472/6473/6474 + legacy 4489-4492).
 // While active: speedFactor PostPercent on own maxVelocity (negative ==
@@ -3654,6 +3703,7 @@ export function applyLegacySubsystemAddPassive(ctx: FitContext): void {
  *  restores parity. */
 const LEGACY_HANDLED_HARDCODED_EFFECTS: ReadonlySet<number> = new Set([
     6658,  // Bastion Module — applyLegacyBastion
+    5030,  // shipBonusMiningDroneAmountPercentRookie — applyLegacyRookieMiningDrone
 ])
 
 /** Effects whose magnitude pyfa scales by the pilot's security status

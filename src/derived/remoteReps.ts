@@ -121,7 +121,7 @@ export function moduleRemoteReps(m: ItemState, dataset: FittingDataset | undefin
 }
 
 /** pyfa Drone.cycleTime without ammo: the first non-zero of speed, duration, durationHighisGood. */
-function droneCycleMs(d: ItemState, dataset: FittingDataset | undefined): number {
+export function droneCycleMs(d: ItemState, dataset: FittingDataset | undefined): number {
     for (const a of [51, 73, 3115]) {
         const v = attrOr(d, dataset, a)
         if (v !== 0) return Math.max(v, 0)

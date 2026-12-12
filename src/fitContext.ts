@@ -391,9 +391,12 @@ export class FitContext {
     }
 }
 
-/** True when the item declares the given skill as one of its requirements. */
+/** True when the item declares the given skill as one of its requirements. A level-0 requirement does
+ *  not count: pyfa reads CCP's requiredskillsfortypes, which omits it (today only Citizen Miner, which gets
+ *  no skill or hull bonus in pyfa). */
 export function itemRequiresSkill(item: ItemState, skillID: number): boolean {
-    for (const [skillAttr] of REQUIRED_SKILL_PAIRS) {
+    for (const [skillAttr, levelAttr] of REQUIRED_SKILL_PAIRS) {
+        if (item.getBase(levelAttr) === 0) continue
         if (item.getBase(skillAttr) === skillID) return true
     }
     return false

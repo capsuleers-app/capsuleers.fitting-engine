@@ -1601,5 +1601,180 @@
     "active": 2
    }
   ]
+ },
+ {
+  "id": "mine-retriever-strip-crystal",
+  "note": "Retriever, ore: 2 Modulated Strip Miner II with Simple Asteroid Mining Crystal Type A II (one overheated), 2 Mining Laser Upgrade II, Mining Drone II 3 of 5 active (drone yield counts all 5)",
+  "shipTypeID": 17478,
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 17912,
+    "state": "ACTIVE",
+    "chargeTypeID": 60281
+   },
+   {
+    "id": "h1",
+    "slotType": "HI",
+    "position": 1,
+    "typeID": 17912,
+    "state": "OVERLOAD",
+    "chargeTypeID": 60281
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 28576,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l1",
+    "slotType": "LO",
+    "position": 1,
+    "typeID": 28576,
+    "state": "ACTIVE"
+   }
+  ],
+  "drones": [
+   {
+    "typeID": 10250,
+    "count": 5,
+    "active": 3
+   }
+  ]
+ },
+ {
+  "id": "mine-procurer-ice",
+  "note": "Procurer, ice: Ice Harvester II, Ice Harvester Upgrade II, 2 Ice Harvesting Drone II",
+  "shipTypeID": 17480,
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 22229,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 28578,
+    "state": "ACTIVE"
+   }
+  ],
+  "drones": [
+   {
+    "typeID": 43700,
+    "count": 2,
+    "active": 2
+   }
+  ]
+ },
+ {
+  "id": "mine-venture-gas",
+  "note": "Venture, gas: 2 Gas Cloud Scoop II (one online, inactive), Mining Drone I 2 of 2",
+  "shipTypeID": 32880,
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 25812,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "h1",
+    "slotType": "HI",
+    "position": 1,
+    "typeID": 25812,
+    "state": "ONLINE"
+   }
+  ],
+  "drones": [
+   {
+    "typeID": 10246,
+    "count": 2,
+    "active": 2
+   }
+  ]
+ },
+ {
+  "id": "mine-velator-miner-crit",
+  "note": "Velator, Miner II (waste and crit) + Mining Drone I (rookie hull drone-mining bonus), idle second drone stack",
+  "shipTypeID": 606,
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 482,
+    "state": "ACTIVE"
+   }
+  ],
+  "drones": [
+   {
+    "typeID": 10246,
+    "count": 1,
+    "active": 1
+   },
+   {
+    "typeID": 10250,
+    "count": 1,
+    "active": 0
+   }
+  ]
+ },
+ {
+  "id": "mine-porpoise-drones",
+  "note": "Porpoise: industrial command ship drone ore-yield bonus on Mining Drone II (4 of 5 active)",
+  "shipTypeID": 42244,
+  "modules": [],
+  "drones": [
+   {
+    "typeID": 10250,
+    "count": 5,
+    "active": 4
+   }
+  ]
+ },
+ {
+  "id": "mine-rorqual-drones-core",
+  "note": "Rorqual: capital industrial drone ore-yield bonus + active Large Industrial Core I on Mining Drone II",
+  "shipTypeID": 28352,
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 58945,
+    "state": "ACTIVE"
+   }
+  ],
+  "drones": [
+   {
+    "typeID": 10250,
+    "count": 5,
+    "active": 5
+   }
+  ]
+ },
+ {
+  "id": "mine-retriever-citizen-miner",
+  "note": "Citizen Miner requires Mining at level 0: absent from CCP requiredskillsfortypes, so pyfa gives it no skill or hull bonus",
+  "shipTypeID": 17478,
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 48780,
+    "state": "ACTIVE"
+   }
+  ],
+  "drones": []
  }
 ]

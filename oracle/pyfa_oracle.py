@@ -240,9 +240,11 @@ def build_fit(spec):
         else:
             # gui/fitCommands/calc/module/projectedAdd.py: Module(item) with
             # fallback state ACTIVE, clamped by canHaveState(projectedOnto=fit),
-            # appended to fit.projectedModules.
+            # appended to fit.projectedModules. toModule takes the fallback only
+            # when isValidState: system-slot beacons stay ONLINE (as in the GUI).
             beacon = Module(_item(tid))
-            beacon.state = FittingModuleState.ACTIVE
+            if beacon.isValidState(FittingModuleState.ACTIVE):
+                beacon.state = FittingModuleState.ACTIVE
             can = beacon.canHaveState(beacon.state, projectedOnto=fit)
             if can is not True:
                 beacon.state = can
@@ -453,6 +455,65 @@ def remote_reps_stats(fit, spec):
     return {"remoteReps": out}
 
 
+# ---------------------------------------------------------------------------
+# Mining yield (SITE-230 PR-2), eos: Fit.calculatemining (minerYield/Drain,
+# droneYield/Drain; m3/s) and, summed per type, Module.getMiningYPS/DPS of the
+# modules that mine.
+def mining_stats(fit):
+    out = {"minerYield": _num(fit.minerYield), "minerDrain": _num(fit.minerDrain),
+           "droneYield": _num(fit.droneYield), "droneDrain": _num(fit.droneDrain),
+           "totalYield": _num(fit.totalYield), "totalDrain": _num(fit.totalDrain)}
+    yld, drn = {}, {}
+    for m in fit.modules:
+        if m.isEmpty:
+            continue
+        y, d = _num(m.getMiningYPS()) or 0.0, _num(m.getMiningDPS()) or 0.0
+        if y or d:
+            k = str(m.item.ID)
+            yld[k] = yld.get(k, 0.0) + y
+            drn[k] = drn.get(k, 0.0) + d
+    if yld:
+        out["moduleYieldByType"] = yld
+        out["moduleDrainByType"] = drn
+    return {"mining": out}
+
+
+# Bombing (SITE-230 PR-2): GUI code that cannot be imported
+# (gui/builtinStatsViews/bombingViewFull.py, refreshPanel), formula COPIED: the
+# number of bombs to kill the fit per damage type and Covert Ops level 0..5,
+# without the GUI's ceil(x*10)/10. Parity of the inputs only.
+_RED_GIANTS = tuple("Class %d Red Giant Effects" % i for i in range(1, 7))
+
+
+def bombing_stats(fit):
+    from eos.const import FittingModuleState
+    env = 1.0
+    for effect in fit.projectedModules:
+        if effect.state == FittingModuleState.ONLINE and effect.fullName in _RED_GIANTS:
+            env = env * effect.item.attributes['smartbombDamageMultiplier'].value
+    S = fit.ship.getModifiedItemAttr
+    sig = S('signatureRadius')
+    hull, armor, shield = S('hp'), S('armorHP'), S('shieldCapacity')
+    out = {}
+    for name, dmg, bomb_id in (("em", "Em", 27920), ("thermal", "Thermal", 27916),
+                               ("kinetic", "Kinetic", 27912), ("explosive", "Explosive", 27918)):
+        bomb = _item(bomb_id)
+        base = (bomb.attributes['emDamage'].value + bomb.attributes['thermalDamage'].value +
+                bomb.attributes['kineticDamage'].value + bomb.attributes['explosiveDamage'].value)
+        bsig = bomb.attributes['signatureRadius'].value
+        col = {}
+        for lvl in range(6):
+            try:  # a zero resonance or sig makes the GUI raise: no value (the engine emits null)
+                ehp = (hull / S(dmg[0].lower() + dmg[1:] + 'DamageResonance') +
+                       armor / S('armor' + dmg + 'DamageResonance') +
+                       shield / S('shield' + dmg + 'DamageResonance'))
+                col[str(lvl)] = _num(ehp / (base * (1 + 0.05 * lvl) * env * (min(bsig, sig) / bsig)))
+            except ZeroDivisionError:
+                col[str(lvl)] = None
+        out[name] = col
+    return {"bombing": out}
+
+
 def main():
     global _CHAR
     _CHAR = Character.getAll5()
@@ -505,6 +566,8 @@ def compute_spec(spec):
         linked = link_fits(fit, spec, dropped)
         rec["stats"] = stats(fit)
         rec["stats"].update(remote_reps_stats(fit, spec))
+        rec["stats"].update(mining_stats(fit))
+        rec["stats"].update(bombing_stats(fit))
         rec["ok"] = True
         if dropped:
             rec["dropped"] = dropped

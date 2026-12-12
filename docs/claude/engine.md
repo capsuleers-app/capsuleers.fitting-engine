@@ -88,6 +88,12 @@ capacitor, navigation, targeting, fitting, projected, structure).
   2797/2796 — not the legacy `applyLegacyMutadaptiveSpool`, which reads 2767 and is inert), absent
   attribute = SDE default (`attrOr`). Ship Location* modifiers reach drones/fighters only for the effects
   pyfa extends to them (`locationTargets`), like `fit.modules.filtered*`.
+- `derived/mining.ts` — mining yield m³/s (pyfa __calculateMining/Fit.calculatemining): yield, drain =
+  yield × (1 + waste), crit on modules only; drones = the whole stack once one is active. Legacy handlers
+  `applyLegacyMiningDrone` (effect 17, miningAmount × 428/100) and `applyLegacyRookieMiningDrone` (5030:
+  in pyfa a boost to the drones' miningAmount, in the SDE to the character's attribute 428).
+  `derived/bombing.ts` — pyfa's Bombing view (GUI code): bombs per damage type and Covert Ops 0..5,
+  Red Giant beacons.
 - `derived/` — stat derivations: `offense.ts`, `ehp.ts`, `tank.ts`,
   `capacitor.ts`, `structure.ts`, `application.ts`. The capacitor sim is a
   faithful port of `eos/capSim.py` (integer cycle times → sane LCM/early-exit;

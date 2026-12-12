@@ -67,6 +67,8 @@ export function oursToSchema(c) {
             droneControlRange: (d.drones?.controlRange ?? 0) / 1000 || null,
         },
         remoteReps: remoteRepsToSchema(c),
+        mining: miningToSchema(c),
+        bombing: bombingToSchema(c),
     }
 }
 
@@ -87,6 +89,34 @@ function remoteRepsToSchema(c) {
     for (const d of c.drones.values()) if (d.remoteReps) add(byDrone, d.typeID, d.remoteReps)
     if (Object.keys(byModule).length) out.moduleByType = byModule
     if (Object.keys(byDrone).length) out.droneByType = byDrone
+    return out
+}
+
+/** pyfa Fit.calculatemining (m³/s) and, summed per type, modules[id].miningYield/Drain of the modules
+ *  that mine. */
+function miningToSchema(c) {
+    const out = { ...c.derived.mining }
+    const yld = {}, drn = {}
+    for (const m of c.modules.values()) {
+        if (m.miningYield === 0 && m.miningDrain === 0) continue
+        yld[m.typeID] = (yld[m.typeID] ?? 0) + m.miningYield
+        drn[m.typeID] = (drn[m.typeID] ?? 0) + m.miningDrain
+    }
+    if (Object.keys(yld).length) {
+        out.moduleYieldByType = yld
+        out.moduleDrainByType = drn
+    }
+    return out
+}
+
+/** Bombs to kill the fit per damage type and Covert Ops level (pyfa's Bombing view, without its ceil to
+ *  0.1); keys "0".."5" because arrays are not flattened. A non-finite value is null, like the oracle's
+ *  ZeroDivisionError. */
+function bombingToSchema(c) {
+    const out = {}
+    for (const [k, col] of Object.entries(c.derived.bombing)) {
+        out[k] = Object.fromEntries(col.map((v, i) => [String(i), Number.isFinite(v) ? v : null]))
+    }
     return out
 }
 
