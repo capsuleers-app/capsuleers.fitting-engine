@@ -122,7 +122,7 @@ fit projection, remote reps, mining: SITE-230 plan in `../../docs/claude/pyfa-pa
   written by the oracle, so they are identical to the Go twin's by construction; it refuses when a type
   drifts). Never by hand.
 - `npm run test:pyfa` runs it after the 662 suite and prints its own gate line
-  `Summary ext: N passed, 0 failed.` (2536 today: 30 scenarios + 3 pending); the Go twin runs it as
+  `Summary ext: N passed, 0 failed.` (3963 today: 45 scenarios, 0 pending); the Go twin runs it as
   `TestParityExt`. Every schema key is one assertion, harness tolerance (1 % / 0.01).
 - `npm run diff -- --source=scenarios`: the same scenarios against pyfa live; NOT in `--source=all` yet.
 - A diverging scenario does not go in (neither `pending` nor known-diffs): fix the engine in both repos,
@@ -148,6 +148,11 @@ fit projection, remote reps, mining: SITE-230 plan in `../../docs/claude/pyfa-pa
   `bombing.<em|thermal|kinetic|explosive>.<0..5>` (GUI formula copied into the oracle, string keys because
   arrays are not flattened; division by zero = null). The oracle now puts beacons ONLINE like the GUI
   (toModule takes the ACTIVE fallback only when `isValidState`): no existing fixture changes.
+- Fleet (PR-3a/3b/4, `cmd-*` and `prj-*` scenarios): scenario keys `commandLinks`, `commandFits`,
+  `projectedFits` sent to oracle and engine; `incomingReps.{shield,armor,hull,armorPreSpool,armorFullSpool}`
+  (Fit._getApplied*Rr, emitted for every fit, 0 without projections). Found live: projected ewar stacks in the
+  `default:<attr>` group like pyfa's handlers; drone effects 6687-6690/6692-6694 ported (were out of scope; 6691 neut stays out). Not covered: projected
+  cap warfare (neut/nos/transmitter stay out of the cap sim, pyfa feeds them to `addDrain`).
 - The oracle spike stays runnable: `echo '{"op":"selftest"}' | (cd .pyfa && PYTHONPATH=.:_oracle_stubs
   .venv/bin/python ../oracle/pyfa_oracle.py)` (multi-fit command/projected/links, batch isolation,
   heat.py `Thermodynamics` and the graph getters imported headless).

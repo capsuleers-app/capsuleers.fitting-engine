@@ -33,7 +33,13 @@ capacitor, navigation, targeting, fitting, projected, structure).
   `runTime='earliest'`, the Rig Synchronizer set count) runs for all modules
   first, so module order cannot change a synchronizer's bonus. Command bursts run BEFORE the
   propmods (Rapid Deployment feeds velocity), one entry per warfareBuffID like pyfa's
-  `addCommandBonus`. Overload: ONLY the category-5 dogma effects (`appliesAtState`), no legacy
+  `addCommandBonus`, in order command fits (`commandFits`, computed first alone by `nestedState`, own skills
+  or All V) → generic links (`commandLinks`, `COMMAND_LINK_DEFS`/`WARFARE_LINK_BASE_VALUES` from
+  commandLink.py) → local bursts. Projection pass: single `projected` sources first (bare items), then
+  `projectedFits` (items of the already-computed source fit, pass `'projected'` = targetID domain only; drones
+  once per active drone and fighters at range 0, modules at `projectionRange`, all × `amount`).
+  `collectIncomingReps` → `derived.incomingReps` (diminishing returns of `_getApplied*Rr`). Contract for the
+  site: `../../docs/claude/fitting-fleet-contract.md`. Overload: ONLY the category-5 dogma effects (`appliesAtState`), no legacy
   handler (it doubled them: overheated MWD +50% +50%). Fixtures and the diff corpus never overheat:
   covered by the Overload cases of `test/smoke-node.mjs`.
 - `modifierEngine.ts` — the dispatcher. `applySourceItem` + `applyOneModifier`
