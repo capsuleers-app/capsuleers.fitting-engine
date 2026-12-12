@@ -16,6 +16,7 @@ npm run diff             # harness differenziale vs pyfa headless (--source=gene
 npm run diff:setup       # costruisce l'oracle pyfa in .pyfa/ (PYFA_REF=<commit>)
 npm run diff:recalibrate # rigenera known-diffs.mjs + PYFA_REF dopo un bump del pin
 npm run diff -- --source=scenarios | --write-ext  # parity-ext (test/parity-ext): scenari vs pyfa | rigenera fixture
+npm run diff -- --write-graphs  # fixture dei grafici (getter pyfa); gate "Summary ext-graphs:" in test:pyfa
 npm run stacking:build   # rigenera src/stackingPenalised.ts dal pyfa pinnato (--check per verificare)
 npm run audit:coverage   # effetti SDE senza handler ("truly silent: 0")
 npm run drift            # effects.py di pyfa vs snapshot + handler hardcoded (drift:update aggiorna)
@@ -43,6 +44,7 @@ npm run build:data       # SDE CCP → rigenera il bundle data/
 ## Aree (leggi solo se il task le tocca)
 | area | file | leggi se |
 |---|---|---|
+| grafici | docs/claude/graphs.md | tocchi `computeGraph`, `src/graphs/` o la forma JSON dei grafici |
 | engine | docs/claude/engine.md | tocchi `src/`: orchestratore, modificatori, stacking, `derived/`, entry point |
 | parità | docs/claude/parity.md | tocchi `test/`, known-diffs, oracle/pin pyfa, workflow di parità |
 | calore / RAH a mano | docs/claude/heat-rah.md | tocchi heat.ts, reactiveHardener.ts o i campi heat*/reactive* (contratto sito) |

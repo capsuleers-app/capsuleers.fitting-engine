@@ -1,0 +1,1184 @@
+[
+ {
+  "id": "g-rifter-ab",
+  "note": "Rifter, autocannons + AB + web: every non-damage graph, warp subwarp with the AB switched off",
+  "shipTypeID": 587,
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 2889,
+    "state": "ACTIVE",
+    "chargeTypeID": 21898
+   },
+   {
+    "id": "h1",
+    "slotType": "HI",
+    "position": 1,
+    "typeID": 2889,
+    "state": "ACTIVE",
+    "chargeTypeID": 21898
+   },
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 438,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "m1",
+    "slotType": "MED",
+    "position": 1,
+    "typeID": 527,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 2048,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l1",
+    "slotType": "LO",
+    "position": 1,
+    "typeID": 1183,
+    "state": "ACTIVE"
+   }
+  ],
+  "requests": [
+   {
+    "id": "cap-time-sim",
+    "request": {
+     "graph": "capacitor",
+     "x": "time",
+     "y": "capAmount",
+     "range": [
+      0,
+      300
+     ]
+    }
+   },
+   {
+    "id": "cap-time-nosim",
+    "request": {
+     "graph": "capacitor",
+     "x": "time",
+     "y": "capAmount",
+     "range": [
+      0,
+      300
+     ],
+     "params": {
+      "capAmountT0": 40,
+      "useCapsim": false
+     }
+    }
+   },
+   {
+    "id": "cap-time-regen",
+    "request": {
+     "graph": "capacitor",
+     "x": "time",
+     "y": "capRegen",
+     "range": [
+      0,
+      120
+     ],
+     "params": {
+      "capAmountT0": 0
+     }
+    }
+   },
+   {
+    "id": "cap-amount-regen",
+    "request": {
+     "graph": "capacitor",
+     "x": "capAmount",
+     "y": "capRegen",
+     "range": [
+      0,
+      1000
+     ]
+    }
+   },
+   {
+    "id": "shield-time",
+    "request": {
+     "graph": "shieldRegen",
+     "x": "time",
+     "y": "shieldAmount",
+     "range": [
+      0,
+      600
+     ]
+    }
+   },
+   {
+    "id": "shield-time-regen",
+    "request": {
+     "graph": "shieldRegen",
+     "x": "time",
+     "y": "shieldRegen",
+     "range": [
+      0,
+      600
+     ],
+     "params": {
+      "shieldAmountT0": 100
+     }
+    }
+   },
+   {
+    "id": "shield-amount-regen",
+    "request": {
+     "graph": "shieldRegen",
+     "x": "shieldAmount",
+     "y": "shieldRegen",
+     "range": [
+      0,
+      1000
+     ]
+    }
+   },
+   {
+    "id": "lock",
+    "request": {
+     "graph": "lockTime",
+     "x": "tgtSigRad",
+     "y": "time",
+     "range": [
+      25,
+      500
+     ]
+    }
+   },
+   {
+    "id": "mob-speed",
+    "request": {
+     "graph": "mobility",
+     "x": "time",
+     "y": "speed",
+     "range": [
+      0,
+      30
+     ]
+    }
+   },
+   {
+    "id": "mob-distance",
+    "request": {
+     "graph": "mobility",
+     "x": "time",
+     "y": "distance",
+     "range": [
+      0,
+      30
+     ]
+    }
+   },
+   {
+    "id": "mob-momentum",
+    "request": {
+     "graph": "mobility",
+     "x": "time",
+     "y": "momentum",
+     "range": [
+      0,
+      30
+     ]
+    }
+   },
+   {
+    "id": "mob-bump-speed",
+    "request": {
+     "graph": "mobility",
+     "x": "time",
+     "y": "bumpSpeed",
+     "range": [
+      0,
+      30
+     ]
+    }
+   },
+   {
+    "id": "mob-bump-distance",
+    "request": {
+     "graph": "mobility",
+     "x": "time",
+     "y": "bumpDistance",
+     "range": [
+      0,
+      30
+     ],
+     "params": {
+      "tgtMass": 20000000,
+      "tgtInertia": 0.5
+     }
+    }
+   },
+   {
+    "id": "warp",
+    "request": {
+     "graph": "warpTime",
+     "x": "distance",
+     "y": "time",
+     "range": [
+      0,
+      7500000000000.0
+     ]
+    }
+   },
+   {
+    "id": "warp-short",
+    "request": {
+     "graph": "warpTime",
+     "x": "distance",
+     "y": "time",
+     "range": [
+      150000,
+      5000000
+     ]
+    }
+   },
+   {
+    "id": "dmg-distance",
+    "request": {
+     "graph": "damage",
+     "x": "distance",
+     "y": "dps",
+     "range": [
+      0,
+      30000
+     ],
+     "target": {
+      "signatureRadius": 500,
+      "maxVelocity": 1100,
+      "radius": 150,
+      "resists": {
+       "em": 0.5,
+       "thermal": 0.5,
+       "kinetic": 0.5,
+       "explosive": 0.5
+      }
+     }
+    }
+   },
+   {
+    "id": "dmg-time",
+    "request": {
+     "graph": "damage",
+     "x": "time",
+     "y": "dps",
+     "range": [
+      0,
+      60
+     ],
+     "params": {
+      "distance": 5000
+     },
+     "target": {
+      "signatureRadius": 500,
+      "maxVelocity": 1100,
+      "radius": 150,
+      "resists": {
+       "em": 0.5,
+       "thermal": 0.5,
+       "kinetic": 0.5,
+       "explosive": 0.5
+      }
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "g-vni-blaster",
+  "note": "Vexor Navy Issue brawler (fit of the approved board): blasters + Hammerhead II, AB, web, scram, neut, MAR",
+  "shipTypeID": 17843,
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 3130,
+    "state": "ACTIVE",
+    "chargeTypeID": 12789
+   },
+   {
+    "id": "h1",
+    "slotType": "HI",
+    "position": 1,
+    "typeID": 3130,
+    "state": "ACTIVE",
+    "chargeTypeID": 12789
+   },
+   {
+    "id": "h2",
+    "slotType": "HI",
+    "position": 2,
+    "typeID": 3130,
+    "state": "ACTIVE",
+    "chargeTypeID": 12789
+   },
+   {
+    "id": "h3",
+    "slotType": "HI",
+    "position": 3,
+    "typeID": 13003,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 12058,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "m1",
+    "slotType": "MED",
+    "position": 1,
+    "typeID": 527,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "m2",
+    "slotType": "MED",
+    "position": 2,
+    "typeID": 448,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 3530,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l1",
+    "slotType": "LO",
+    "position": 1,
+    "typeID": 2048,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l2",
+    "slotType": "LO",
+    "position": 2,
+    "typeID": 10190,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l3",
+    "slotType": "LO",
+    "position": 3,
+    "typeID": 10190,
+    "state": "ACTIVE"
+   }
+  ],
+  "drones": [
+   {
+    "id": "d0",
+    "typeID": 2185,
+    "count": 5,
+    "active": 5
+   }
+  ],
+  "requests": [
+   {
+    "id": "dmg-distance",
+    "request": {
+     "graph": "damage",
+     "x": "distance",
+     "y": "dps",
+     "range": [
+      0,
+      30000
+     ],
+     "target": {
+      "signatureRadius": 500,
+      "maxVelocity": 1100,
+      "radius": 150,
+      "resists": {
+       "em": 0.5,
+       "thermal": 0.5,
+       "kinetic": 0.5,
+       "explosive": 0.5
+      }
+     }
+    }
+   },
+   {
+    "id": "dmg-distance-resists",
+    "request": {
+     "graph": "damage",
+     "x": "distance",
+     "y": "dps",
+     "range": [
+      0,
+      30000
+     ],
+     "target": {
+      "signatureRadius": 500,
+      "maxVelocity": 1100,
+      "radius": 150,
+      "resists": {
+       "em": 0.5,
+       "thermal": 0.5,
+       "kinetic": 0.5,
+       "explosive": 0.5
+      }
+     },
+     "settings": {
+      "ignoreResists": false
+     }
+    }
+   },
+   {
+    "id": "dmg-distance-volley",
+    "request": {
+     "graph": "damage",
+     "x": "distance",
+     "y": "volley",
+     "range": [
+      0,
+      30000
+     ],
+     "target": {
+      "signatureRadius": 500,
+      "maxVelocity": 1100,
+      "radius": 150,
+      "resists": {
+       "em": 0.5,
+       "thermal": 0.5,
+       "kinetic": 0.5,
+       "explosive": 0.5
+      }
+     }
+    }
+   },
+   {
+    "id": "dmg-distance-noproj",
+    "request": {
+     "graph": "damage",
+     "x": "distance",
+     "y": "dps",
+     "range": [
+      0,
+      30000
+     ],
+     "target": {
+      "signatureRadius": 500,
+      "maxVelocity": 1100,
+      "radius": 150,
+      "resists": {
+       "em": 0.5,
+       "thermal": 0.5,
+       "kinetic": 0.5,
+       "explosive": 0.5
+      }
+     },
+     "settings": {
+      "applyProjected": false
+     }
+    }
+   },
+   {
+    "id": "dmg-distance-lock",
+    "request": {
+     "graph": "damage",
+     "x": "distance",
+     "y": "dps",
+     "range": [
+      0,
+      90000
+     ],
+     "target": {
+      "signatureRadius": 500,
+      "maxVelocity": 1100,
+      "radius": 150,
+      "resists": {
+       "em": 0.5,
+       "thermal": 0.5,
+       "kinetic": 0.5,
+       "explosive": 0.5
+      }
+     },
+     "settings": {
+      "ignoreLockRange": false
+     }
+    }
+   },
+   {
+    "id": "dmg-distance-angle",
+    "request": {
+     "graph": "damage",
+     "x": "distance",
+     "y": "dps",
+     "range": [
+      0,
+      30000
+     ],
+     "params": {
+      "tgtAngle": 90,
+      "atkSpeed": 300,
+      "atkAngle": 45
+     },
+     "target": {
+      "signatureRadius": 500,
+      "maxVelocity": 1100,
+      "radius": 150,
+      "resists": {
+       "em": 0.5,
+       "thermal": 0.5,
+       "kinetic": 0.5,
+       "explosive": 0.5
+      }
+     },
+     "settings": {
+      "mobileDroneMode": "followAttacker"
+     }
+    }
+   },
+   {
+    "id": "dmg-distance-at-time",
+    "request": {
+     "graph": "damage",
+     "x": "distance",
+     "y": "dps",
+     "range": [
+      0,
+      30000
+     ],
+     "params": {
+      "time": 30
+     },
+     "target": {
+      "signatureRadius": 500,
+      "maxVelocity": 1100,
+      "radius": 150,
+      "resists": {
+       "em": 0.5,
+       "thermal": 0.5,
+       "kinetic": 0.5,
+       "explosive": 0.5
+      }
+     }
+    }
+   },
+   {
+    "id": "dmg-time",
+    "request": {
+     "graph": "damage",
+     "x": "time",
+     "y": "dps",
+     "range": [
+      0,
+      60
+     ],
+     "params": {
+      "distance": 2000
+     },
+     "target": {
+      "signatureRadius": 500,
+      "maxVelocity": 1100,
+      "radius": 150,
+      "resists": {
+       "em": 0.5,
+       "thermal": 0.5,
+       "kinetic": 0.5,
+       "explosive": 0.5
+      }
+     }
+    }
+   },
+   {
+    "id": "dmg-time-volley",
+    "request": {
+     "graph": "damage",
+     "x": "time",
+     "y": "volley",
+     "range": [
+      0,
+      60
+     ],
+     "params": {
+      "distance": 2000
+     },
+     "target": {
+      "signatureRadius": 500,
+      "maxVelocity": 1100,
+      "radius": 150,
+      "resists": {
+       "em": 0.5,
+       "thermal": 0.5,
+       "kinetic": 0.5,
+       "explosive": 0.5
+      }
+     }
+    }
+   },
+   {
+    "id": "dmg-time-inflicted",
+    "request": {
+     "graph": "damage",
+     "x": "time",
+     "y": "damage",
+     "range": [
+      0,
+      60
+     ],
+     "params": {
+      "distance": 2000
+     },
+     "target": {
+      "signatureRadius": 500,
+      "maxVelocity": 1100,
+      "radius": 150,
+      "resists": {
+       "em": 0.5,
+       "thermal": 0.5,
+       "kinetic": 0.5,
+       "explosive": 0.5
+      }
+     }
+    }
+   },
+   {
+    "id": "dmg-speed",
+    "request": {
+     "graph": "damage",
+     "x": "tgtSpeed",
+     "y": "dps",
+     "range": [
+      0,
+      2000
+     ],
+     "params": {
+      "distance": 3000
+     },
+     "target": {
+      "signatureRadius": 500,
+      "maxVelocity": 1100,
+      "radius": 150,
+      "resists": {
+       "em": 0.5,
+       "thermal": 0.5,
+       "kinetic": 0.5,
+       "explosive": 0.5
+      }
+     }
+    }
+   },
+   {
+    "id": "dmg-sig",
+    "request": {
+     "graph": "damage",
+     "x": "tgtSigRad",
+     "y": "dps",
+     "range": [
+      25,
+      1000
+     ],
+     "params": {
+      "distance": 3000
+     },
+     "target": {
+      "signatureRadius": 500,
+      "maxVelocity": 1100,
+      "radius": 150,
+      "resists": {
+       "em": 0.5,
+       "thermal": 0.5,
+       "kinetic": 0.5,
+       "explosive": 0.5
+      }
+     }
+    }
+   },
+   {
+    "id": "cap-time-sim",
+    "request": {
+     "graph": "capacitor",
+     "x": "time",
+     "y": "capAmount",
+     "range": [
+      0,
+      300
+     ]
+    }
+   },
+   {
+    "id": "cap-time-sim-half",
+    "request": {
+     "graph": "capacitor",
+     "x": "time",
+     "y": "capAmount",
+     "range": [
+      30,
+      200
+     ],
+     "params": {
+      "capAmountT0": 600
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "g-caracal-rlml",
+  "note": "Caracal, rapid light missiles + painter + MWD: missile application, reload in time, warp with the MWD off",
+  "shipTypeID": 621,
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 1877,
+    "state": "ACTIVE",
+    "chargeTypeID": 210
+   },
+   {
+    "id": "h1",
+    "slotType": "HI",
+    "position": 1,
+    "typeID": 1877,
+    "state": "ACTIVE",
+    "chargeTypeID": 210
+   },
+   {
+    "id": "h2",
+    "slotType": "HI",
+    "position": 2,
+    "typeID": 1877,
+    "state": "ACTIVE",
+    "chargeTypeID": 210
+   },
+   {
+    "id": "h3",
+    "slotType": "HI",
+    "position": 3,
+    "typeID": 1877,
+    "state": "ACTIVE",
+    "chargeTypeID": 210
+   },
+   {
+    "id": "h4",
+    "slotType": "HI",
+    "position": 4,
+    "typeID": 1877,
+    "state": "ACTIVE",
+    "chargeTypeID": 210
+   },
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 19806,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "m1",
+    "slotType": "MED",
+    "position": 1,
+    "typeID": 3841,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "m2",
+    "slotType": "MED",
+    "position": 2,
+    "typeID": 12076,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 22291,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l1",
+    "slotType": "LO",
+    "position": 1,
+    "typeID": 22291,
+    "state": "ACTIVE"
+   }
+  ],
+  "requests": [
+   {
+    "id": "dmg-distance",
+    "request": {
+     "graph": "damage",
+     "x": "distance",
+     "y": "dps",
+     "range": [
+      0,
+      80000
+     ],
+     "target": {
+      "signatureRadius": 60,
+      "maxVelocity": 950,
+      "radius": 40,
+      "resists": {
+       "em": 0.35,
+       "thermal": 0.35,
+       "kinetic": 0.35,
+       "explosive": 0.35
+      }
+     }
+    }
+   },
+   {
+    "id": "dmg-distance-noproj",
+    "request": {
+     "graph": "damage",
+     "x": "distance",
+     "y": "dps",
+     "range": [
+      0,
+      80000
+     ],
+     "target": {
+      "signatureRadius": 60,
+      "maxVelocity": 950,
+      "radius": 40,
+      "resists": {
+       "em": 0.35,
+       "thermal": 0.35,
+       "kinetic": 0.35,
+       "explosive": 0.35
+      }
+     },
+     "settings": {
+      "applyProjected": false
+     }
+    }
+   },
+   {
+    "id": "dmg-sig",
+    "request": {
+     "graph": "damage",
+     "x": "tgtSigRad",
+     "y": "dps",
+     "range": [
+      10,
+      500
+     ],
+     "params": {
+      "distance": 20000
+     },
+     "target": {
+      "signatureRadius": 60,
+      "maxVelocity": 950,
+      "radius": 40,
+      "resists": {
+       "em": 0.35,
+       "thermal": 0.35,
+       "kinetic": 0.35,
+       "explosive": 0.35
+      }
+     }
+    }
+   },
+   {
+    "id": "dmg-speed",
+    "request": {
+     "graph": "damage",
+     "x": "tgtSpeed",
+     "y": "volley",
+     "range": [
+      0,
+      3000
+     ],
+     "params": {
+      "distance": 20000
+     },
+     "target": {
+      "signatureRadius": 60,
+      "maxVelocity": 950,
+      "radius": 40,
+      "resists": {
+       "em": 0.35,
+       "thermal": 0.35,
+       "kinetic": 0.35,
+       "explosive": 0.35
+      }
+     }
+    }
+   },
+   {
+    "id": "dmg-time",
+    "request": {
+     "graph": "damage",
+     "x": "time",
+     "y": "dps",
+     "range": [
+      0,
+      120
+     ],
+     "params": {
+      "distance": 20000
+     },
+     "target": {
+      "signatureRadius": 60,
+      "maxVelocity": 950,
+      "radius": 40,
+      "resists": {
+       "em": 0.35,
+       "thermal": 0.35,
+       "kinetic": 0.35,
+       "explosive": 0.35
+      }
+     }
+    }
+   },
+   {
+    "id": "warp",
+    "request": {
+     "graph": "warpTime",
+     "x": "distance",
+     "y": "time",
+     "range": [
+      0,
+      4500000000000.0
+     ]
+    }
+   },
+   {
+    "id": "mob-speed",
+    "request": {
+     "graph": "mobility",
+     "x": "time",
+     "y": "speed",
+     "range": [
+      0,
+      30
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "g-punisher-scorch-booster",
+  "note": "Punisher, pulse lasers with Scorch (depletable crystal) + cap booster: injector in the cap sim",
+  "shipTypeID": 597,
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 3041,
+    "state": "ACTIVE",
+    "chargeTypeID": 12563
+   },
+   {
+    "id": "h1",
+    "slotType": "HI",
+    "position": 1,
+    "typeID": 3041,
+    "state": "ACTIVE",
+    "chargeTypeID": 12563
+   },
+   {
+    "id": "h2",
+    "slotType": "HI",
+    "position": 2,
+    "typeID": 3041,
+    "state": "ACTIVE",
+    "chargeTypeID": 12563
+   },
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 3568,
+    "state": "ACTIVE",
+    "chargeTypeID": 31982
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 1183,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l1",
+    "slotType": "LO",
+    "position": 1,
+    "typeID": 2364,
+    "state": "ACTIVE"
+   }
+  ],
+  "requests": [
+   {
+    "id": "cap-time-sim",
+    "request": {
+     "graph": "capacitor",
+     "x": "time",
+     "y": "capAmount",
+     "range": [
+      0,
+      600
+     ]
+    }
+   },
+   {
+    "id": "dmg-distance",
+    "request": {
+     "graph": "damage",
+     "x": "distance",
+     "y": "dps",
+     "range": [
+      0,
+      25000
+     ],
+     "target": {
+      "signatureRadius": 60,
+      "maxVelocity": 950,
+      "radius": 40,
+      "resists": {
+       "em": 0.35,
+       "thermal": 0.35,
+       "kinetic": 0.35,
+       "explosive": 0.35
+      }
+     }
+    }
+   },
+   {
+    "id": "dmg-time",
+    "request": {
+     "graph": "damage",
+     "x": "time",
+     "y": "dps",
+     "range": [
+      0,
+      300
+     ],
+     "params": {
+      "distance": 5000
+     },
+     "target": {
+      "signatureRadius": 60,
+      "maxVelocity": 950,
+      "radius": 40,
+      "resists": {
+       "em": 0.35,
+       "thermal": 0.35,
+       "kinetic": 0.35,
+       "explosive": 0.35
+      }
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "g-damavik-disintegrator",
+  "note": "Damavik, Light Entropic Disintegrator II: spool-up over time",
+  "shipTypeID": 47269,
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 47914,
+    "state": "ACTIVE",
+    "chargeTypeID": 47924
+   },
+   {
+    "id": "h1",
+    "slotType": "HI",
+    "position": 1,
+    "typeID": 47914,
+    "state": "ACTIVE",
+    "chargeTypeID": 47924
+   }
+  ],
+  "requests": [
+   {
+    "id": "dmg-time",
+    "request": {
+     "graph": "damage",
+     "x": "time",
+     "y": "dps",
+     "range": [
+      0,
+      120
+     ],
+     "params": {
+      "distance": 3000
+     },
+     "target": {
+      "signatureRadius": 60,
+      "maxVelocity": 950,
+      "radius": 40,
+      "resists": {
+       "em": 0.35,
+       "thermal": 0.35,
+       "kinetic": 0.35,
+       "explosive": 0.35
+      }
+     }
+    }
+   },
+   {
+    "id": "dmg-time-volley",
+    "request": {
+     "graph": "damage",
+     "x": "time",
+     "y": "volley",
+     "range": [
+      0,
+      120
+     ],
+     "params": {
+      "distance": 3000
+     },
+     "target": {
+      "signatureRadius": 60,
+      "maxVelocity": 950,
+      "radius": 40,
+      "resists": {
+       "em": 0.35,
+       "thermal": 0.35,
+       "kinetic": 0.35,
+       "explosive": 0.35
+      }
+     }
+    }
+   },
+   {
+    "id": "dmg-distance",
+    "request": {
+     "graph": "damage",
+     "x": "distance",
+     "y": "dps",
+     "range": [
+      0,
+      15000
+     ],
+     "target": {
+      "signatureRadius": 60,
+      "maxVelocity": 950,
+      "radius": 40,
+      "resists": {
+       "em": 0.35,
+       "thermal": 0.35,
+       "kinetic": 0.35,
+       "explosive": 0.35
+      }
+     }
+    }
+   }
+  ]
+ }
+]

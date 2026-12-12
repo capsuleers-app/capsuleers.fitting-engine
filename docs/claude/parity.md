@@ -125,6 +125,12 @@ fit projection, remote reps, mining: SITE-230 plan in `../../docs/claude/pyfa-pa
   `Summary ext: N passed, 0 failed.` (6261 today: 70 scenarios, 0 pending); the Go twin runs it as
   `TestParityExt`. Every schema key is one assertion, harness tolerance (1 % / 0.01).
 - `npm run diff -- --source=scenarios`: the same scenarios against pyfa live; NOT in `--source=all` yet.
+- Graphs (`docs/claude/graphs.md`): `graph-scenarios.json` (fit + `requests` = GraphRequest) and
+  `fixtures-graphs.json` (series of pyfa's own getters, oracle op `graph-fixtures`, `npm run diff --
+  --write-graphs`, same bytes as the Go twin). `test/parity-ext/graphs.mjs`, run by `npm run test:pyfa`,
+  compares the "total" curve point by point (same point count, abs 1e-6 + rel 1e-9):
+  `Summary ext-graphs: N passed, 0 failed, M pending-data.` (gate; Go: `TestParityGraphs`). pending-data =
+  the result has `dataGaps` (bundle without type `radius`): allowed ONLY while the dataset lacks the field.
 - A diverging scenario does not go in (neither `pending` nor known-diffs): fix the engine in both repos,
   then add it. The three system effects that diverged in PR-0 (C6 Black Hole, Magnetar, Red Giant) are back
   in since fix/system-effects-parity. Throwaway sweep of that fix (36 WH beacons × 17 fits + 37 others × 8
@@ -192,6 +198,7 @@ npm run diff:recalibrate                          # regen known-diffs.mjs + bump
 npm run test:pyfa     # must stay 662/0
 npm run diff          # must exit 0
 npm run diff -- --write-ext   # fixtures-ext.json at the new pin (same bytes as the Go twin), then test:pyfa again
+npm run diff -- --write-graphs  # fixtures-graphs.json at the new pin (same bytes as the Go twin), then test:pyfa again
 ```
 
 `npm run diff:recalibrate` ([scripts/recalibrate-pyfa-pin.mjs](../../scripts/recalibrate-pyfa-pin.mjs))

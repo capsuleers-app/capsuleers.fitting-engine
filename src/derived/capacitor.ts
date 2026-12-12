@@ -414,6 +414,49 @@ interface SimInput {
     peakRechargeRate: number
     drains: DrainEntry[]
     grossDrain: number
+    // Capacitor-graph options (pyfa Fit.getCapSimData: __runCapSim with startingCap, tMax 3600 s,
+    // optimizeRepeats False). Absent = the stats path, unchanged.
+    startCap?: number
+    tMaxMs?: number
+    noOptimizeRepeats?: boolean
+    trace?: CapSimTrace
+}
+
+/** pyfa's sim.saved_changes: cap after every non-regen change (activations, injectors), one point per
+ *  instant (the last write wins), in s and GJ (>= 0). */
+export interface CapSimTrace {
+    times: number[]
+    caps: number[]
+}
+
+function traceRecord(t: CapSimTrace | undefined, tMs: number, cap: number): void {
+    if (!t) return
+    const n = t.times.length
+    if (n > 0 && t.times[n - 1] === tMs) { t.caps[n - 1] = cap; return }
+    t.times.push(tMs)
+    t.caps.push(cap)
+}
+
+/**
+ * pyfa Fit.getCapSimData(startingCap): the simulation behind the capacitor graph (tMax in seconds, no
+ * repeat optimisation). null = no cap-using module (pyfa: empty list, the graph plots regen only).
+ */
+export function runCapSimTrace(ctx: FitContext, dataset: FittingDataset, startCap: number, tMaxSeconds: number): CapSimTrace | null {
+    const ship = ctx.ship
+    const capacity = ship.getFinal(ATTR.CAPACITOR_CAPACITY, 0)
+    const rechargeMs = ship.getFinal(ATTR.CAPACITOR_RECHARGE_RATE, 0)
+    const { drains, totalGrossDrain } = collectDrains(ctx, dataset)
+    if (drains.length === 0 || capacity <= 0 || rechargeMs <= 0) return null
+    const trace: CapSimTrace = { times: [], caps: [] }
+    runCapSim({
+        capacity, rechargeMs, peakRechargeRate: peakRecharge(capacity, rechargeMs), drains, grossDrain: totalGrossDrain,
+        startCap, tMaxMs: tMaxSeconds * 1000, noOptimizeRepeats: true, trace,
+    })
+    for (let i = 0; i < trace.times.length; i++) {
+        trace.times[i] /= 1000
+        trace.caps[i] = Math.max(0, trace.caps[i])
+    }
+    return trace
 }
 
 /** Min-heap entry mirroring Pyfa's tuple: [t_now, cycleMs, capNeed, shot, clipSize, reloadMs, isInjector]. */
@@ -545,7 +588,7 @@ function runCapSim(inp: SimInput): CapacitorReport {
     }
 
     // Pyfa caps simulation runtime at 6 hours when called from `simulateCap`.
-    const T_MAX = 6 * 60 * 60 * 1000
+    const T_MAX = inp.tMaxMs !== undefined && inp.tMaxMs > 0 ? inp.tMaxMs : 6 * 60 * 60 * 1000
     if (disablePeriod) period = T_MAX
 
     // --- Main simulation loop. ---
@@ -553,10 +596,11 @@ function runCapSim(inp: SimInput): CapacitorReport {
     const awaitingInjectors: AwaitingInjector[] = []
     let awaitingSnapshot: readonly AwaitingInjector[] = []
 
-    let cap = capCapacity
-    let capLow = capCapacity
-    let capLowPre = capCapacity
-    let capWrap = capCapacity
+    const start = inp.startCap !== undefined ? inp.startCap : capCapacity
+    let cap = start
+    let capLow = start
+    let capLowPre = start
+    let capWrap = start
     let tWrap = period
     let tLast = 0
 
@@ -579,7 +623,7 @@ function runCapSim(inp: SimInput): CapacitorReport {
                 // History repeats — if cap is at least as high as last
                 // period AND the awaiting injector multiset matches, the
                 // setup is stable.
-                if (cap >= capWrap && awaitingMatches(awaitingInjectors, awaitingSnapshot)) {
+                if (!inp.noOptimizeRepeats && cap >= capWrap && awaitingMatches(awaitingInjectors, awaitingSnapshot)) {
                     break
                 }
                 capWrap = Math.round(cap * 10) / 10  // 1 decimal stability precision
@@ -616,6 +660,7 @@ function runCapSim(inp: SimInput): CapacitorReport {
                     awaitingInjectors.splice(useIdx, 1)
                     cap -= inj[1]
                     if (cap > capCapacity) cap = capCapacity
+                    traceRecord(inp.trace, tNow, cap)
                     let injTNow = tNow + inj[0]
                     let injShot = inj[2] + 1
                     if (inj[3] && injShot % inj[3] === 0) {
@@ -629,6 +674,7 @@ function runCapSim(inp: SimInput): CapacitorReport {
             // Apply this activation.
             cap -= capNeed
             if (cap > capCapacity) cap = capCapacity
+            traceRecord(inp.trace, tNow, cap)
 
             if (cap < capLow) {
                 if (cap < 0.0) break  // unstable
@@ -653,6 +699,7 @@ function runCapSim(inp: SimInput): CapacitorReport {
                 awaitingInjectors.splice(bestIdx, 1)
                 cap -= inj[1]
                 if (cap > capCapacity) cap = capCapacity
+                traceRecord(inp.trace, tNow, cap)
                 let injTNow = tNow + inj[0]
                 let injShot = inj[2] + 1
                 if (inj[3] && injShot % inj[3] === 0) {
