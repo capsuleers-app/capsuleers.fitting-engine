@@ -2957,5 +2957,650 @@
     "active": true
    }
   ]
+ },
+ {
+  "id": "cap-vexor-local-neut-nos",
+  "note": "Vexor with its own Medium Energy Neutralizer II and Medium Energy Nosferatu II active: pyfa forces the nos capacitorNeed to -powerTransferAmount (Effect6197, module context), so it fills the own cap",
+  "shipTypeID": 626,
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 12267,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "h1",
+    "slotType": "HI",
+    "position": 1,
+    "typeID": 12259,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 440,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 3530,
+    "state": "ACTIVE"
+   }
+  ]
+ },
+ {
+  "id": "prj-fit-neut-nos-stiletto",
+  "note": "Stiletto with MWD and scram on, neuted and nossed by a projected Curse (2 Medium Energy Neutralizer II + Medium Energy Nosferatu II) at 10 km",
+  "shipTypeID": 11198,
+  "modules": [
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 440,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "m1",
+    "slotType": "MED",
+    "position": 1,
+    "typeID": 448,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 2048,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 2404,
+    "state": "ACTIVE",
+    "chargeTypeID": 210
+   }
+  ],
+  "projectedFits": [
+   {
+    "fit": {
+     "shipTypeID": 20125,
+     "modules": [
+      {
+       "id": "h0",
+       "slotType": "HI",
+       "position": 0,
+       "typeID": 12267,
+       "state": "ACTIVE"
+      },
+      {
+       "id": "h1",
+       "slotType": "HI",
+       "position": 1,
+       "typeID": 12267,
+       "state": "ACTIVE"
+      },
+      {
+       "id": "h2",
+       "slotType": "HI",
+       "position": 2,
+       "typeID": 12259,
+       "state": "ACTIVE"
+      }
+     ]
+    },
+    "amount": 1,
+    "projectionRange": 10000,
+    "active": true
+   }
+  ]
+ },
+ {
+  "id": "prj-capital-neut-sig-vexor",
+  "note": "Vexor with MWD on under a single projected Capital Energy Neutralizer II: drain reduced by signatureRadius / energyNeutralizerSignatureResolution",
+  "shipTypeID": 626,
+  "modules": [
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 440,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 3530,
+    "state": "ACTIVE"
+   }
+  ],
+  "projected": [
+   {
+    "typeID": 40662,
+    "state": "ACTIVE"
+   }
+  ]
+ },
+ {
+  "id": "prj-nos-capxfer-rifter",
+  "note": "Rifter with AB and armor repairer on, a single projected Small Energy Nosferatu II in falloff (12 km), two Medium Remote Capacitor Transmitter II and a Heavy Energy Neutralizer II switched off",
+  "shipTypeID": 587,
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 2889,
+    "state": "ACTIVE",
+    "chargeTypeID": 21898
+   },
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 438,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 1183,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l1",
+    "slotType": "LO",
+    "position": 1,
+    "typeID": 2048,
+    "state": "ACTIVE"
+   }
+  ],
+  "projected": [
+   {
+    "typeID": 13001,
+    "state": "ACTIVE",
+    "projectionRange": 12000
+   },
+   {
+    "typeID": 12221,
+    "state": "ACTIVE"
+   },
+   {
+    "typeID": 12221,
+    "state": "ACTIVE"
+   },
+   {
+    "typeID": 12271,
+    "state": "ONLINE"
+   }
+  ]
+ },
+ {
+  "id": "prj-fit-ev-drones-rifter",
+  "note": "Rifter with AB and armor repairer on, neuted by 3 Acolyte EV-300 of a projected Arbitrator (2 of 3 active)",
+  "shipTypeID": 587,
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 2889,
+    "state": "ACTIVE",
+    "chargeTypeID": 21898
+   },
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 438,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 1183,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l1",
+    "slotType": "LO",
+    "position": 1,
+    "typeID": 2048,
+    "state": "ACTIVE"
+   }
+  ],
+  "projectedFits": [
+   {
+    "fit": {
+     "shipTypeID": 628,
+     "modules": [],
+     "drones": [
+      {
+       "typeID": 23659,
+       "count": 3,
+       "active": 2
+      }
+     ]
+    },
+    "amount": 1,
+    "projectionRange": null,
+    "active": true
+   }
+  ]
+ },
+ {
+  "id": "prj-fit-cenobite-hurricane",
+  "note": "Hurricane with MWD and armor repairer on, neuted by a projected Archon's Cenobite I squadron",
+  "shipTypeID": 24702,
+  "modules": [
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 12076,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 3540,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l1",
+    "slotType": "LO",
+    "position": 1,
+    "typeID": 2048,
+    "state": "ACTIVE"
+   }
+  ],
+  "projectedFits": [
+   {
+    "fit": {
+     "shipTypeID": 23757,
+     "modules": [],
+     "fighters": [
+      {
+       "typeID": 37599,
+       "count": 3,
+       "active": true
+      }
+     ]
+    },
+    "amount": 1,
+    "projectionRange": null,
+    "active": true
+   }
+  ]
+ },
+ {
+  "id": "prj-fit-capxfer-x2-punisher",
+  "note": "Punisher with armor repairer and MWD on, fed by two copies of a projected Guardian with 2 Large Remote Capacitor Transmitter II, one Guardian copy set inactive in a second entry",
+  "shipTypeID": 597,
+  "modules": [
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 440,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 1183,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l1",
+    "slotType": "LO",
+    "position": 1,
+    "typeID": 1183,
+    "state": "ACTIVE"
+   }
+  ],
+  "projectedFits": [
+   {
+    "fit": {
+     "shipTypeID": 11987,
+     "modules": [
+      {
+       "id": "h0",
+       "slotType": "HI",
+       "position": 0,
+       "typeID": 12102,
+       "state": "ACTIVE"
+      },
+      {
+       "id": "h1",
+       "slotType": "HI",
+       "position": 1,
+       "typeID": 12102,
+       "state": "ACTIVE"
+      }
+     ]
+    },
+    "amount": 2,
+    "projectionRange": null,
+    "active": true
+   },
+   {
+    "fit": {
+     "shipTypeID": 11987,
+     "modules": [
+      {
+       "id": "h0",
+       "slotType": "HI",
+       "position": 0,
+       "typeID": 12102,
+       "state": "ACTIVE"
+      }
+     ]
+    },
+    "amount": 1,
+    "projectionRange": null,
+    "active": false
+   }
+  ]
+ },
+ {
+  "id": "prj-fit-void-bomb-typhoon",
+  "note": "Typhoon with MWD and armor repairer on, hit by Void Bombs of a projected Purifier (Bomb Launcher I): launcher speed + moduleReactivationDelay cycle",
+  "shipTypeID": 644,
+  "modules": [
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 12076,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 3540,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l1",
+    "slotType": "LO",
+    "position": 1,
+    "typeID": 2048,
+    "state": "ACTIVE"
+   }
+  ],
+  "projectedFits": [
+   {
+    "fit": {
+     "shipTypeID": 12038,
+     "modules": [
+      {
+       "id": "h0",
+       "slotType": "HI",
+       "position": 0,
+       "typeID": 27914,
+       "state": "ACTIVE",
+       "chargeTypeID": 27924
+      }
+     ]
+    },
+    "amount": 1,
+    "projectionRange": null,
+    "active": true
+   }
+  ]
+ },
+ {
+  "id": "prj-neut-idle-punisher",
+  "note": "Punisher with no module drawing cap, two single projected Small Energy Neutralizer II: the incoming drains alone run the cap simulation",
+  "shipTypeID": 597,
+  "modules": [
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 1183,
+    "state": "ONLINE"
+   },
+   {
+    "id": "l1",
+    "slotType": "LO",
+    "position": 1,
+    "typeID": 2048,
+    "state": "ONLINE"
+   }
+  ],
+  "projected": [
+   {
+    "typeID": 13003,
+    "state": "ACTIVE"
+   },
+   {
+    "typeID": 13003,
+    "state": "ACTIVE"
+   }
+  ]
+ },
+ {
+  "id": "prj-neut-cap-battery-rifter",
+  "note": "Rifter with a Small Cap Battery II (energyWarfareResistance) and nothing else drawing cap, a single projected Medium Energy Neutralizer II",
+  "shipTypeID": 587,
+  "modules": [
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 3488,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 2048,
+    "state": "ACTIVE"
+   }
+  ],
+  "projected": [
+   {
+    "typeID": 12267,
+    "state": "ACTIVE"
+   }
+  ]
+ },
+ {
+  "id": "prj-capxfer-range-cut-rifter",
+  "note": "Rifter with AB and armor repairer on, a Small Remote Capacitor Transmitter II beyond its maxRange (no falloff: nothing) and a Medium one at 5 km",
+  "shipTypeID": 587,
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 2889,
+    "state": "ACTIVE",
+    "chargeTypeID": 21898
+   },
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 438,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 1183,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l1",
+    "slotType": "LO",
+    "position": 1,
+    "typeID": 2048,
+    "state": "ACTIVE"
+   }
+  ],
+  "projected": [
+   {
+    "typeID": 1190,
+    "state": "ACTIVE",
+    "projectionRange": 30000
+   },
+   {
+    "typeID": 12221,
+    "state": "ACTIVE",
+    "projectionRange": 5000
+   }
+  ]
+ },
+ {
+  "id": "prj-standup-burst-neut-typhoon",
+  "note": "Typhoon with MWD and armor repairer on, a single projected Standup Heavy Energy Neutralizer II in falloff (effect 6216) and an Energy Neutralization Burst Projector (6477)",
+  "shipTypeID": 644,
+  "modules": [
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 12076,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 3540,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l1",
+    "slotType": "LO",
+    "position": 1,
+    "typeID": 2048,
+    "state": "ACTIVE"
+   }
+  ],
+  "projected": [
+   {
+    "typeID": 47332,
+    "state": "ACTIVE",
+    "projectionRange": 60000
+   },
+   {
+    "typeID": 40636,
+    "state": "ACTIVE"
+   }
+  ]
+ },
+ {
+  "id": "prj-capxfer-bubble-onyx",
+  "note": "Onyx with its Warp Disruption Field Generator II on (pyfa forces disallowAssistance) and a Medium Armor Repairer II on: two single projected Medium Remote Capacitor Transmitter II give nothing",
+  "shipTypeID": 11995,
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 4248,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 3530,
+    "state": "ACTIVE"
+   }
+  ],
+  "projected": [
+   {
+    "typeID": 12221,
+    "state": "ACTIVE"
+   },
+   {
+    "typeID": 12221,
+    "state": "ACTIVE"
+   }
+  ]
+ },
+ {
+  "id": "prj-capital-nos-neut-sig-thorax",
+  "note": "Thorax with MWD on, single projected Capital Energy Neutralizer II (runTime normal: signature before the MWD bloom) and Capital Energy Nosferatu II (runTime late: after it)",
+  "shipTypeID": 627,
+  "modules": [
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 440,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 3530,
+    "state": "ACTIVE"
+   }
+  ],
+  "projected": [
+   {
+    "typeID": 40662,
+    "state": "ACTIVE"
+   },
+   {
+    "typeID": 40668,
+    "state": "ACTIVE"
+   }
+  ]
+ },
+ {
+  "id": "prj-fit-capital-neut-sig-vexor",
+  "note": "Vexor with MWD on, neuted by a projected Avatar's Capital Energy Neutralizer II: a projected fit reads the signature after the MWD bloom",
+  "shipTypeID": 626,
+  "modules": [
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 440,
+    "state": "ACTIVE"
+   }
+  ],
+  "projectedFits": [
+   {
+    "fit": {
+     "shipTypeID": 11567,
+     "modules": [
+      {
+       "id": "h0",
+       "slotType": "HI",
+       "position": 0,
+       "typeID": 40662,
+       "state": "ACTIVE"
+      }
+     ]
+    },
+    "amount": 1,
+    "projectionRange": null,
+    "active": true
+   }
+  ]
  }
 ]
