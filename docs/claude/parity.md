@@ -122,7 +122,7 @@ fit projection, remote reps, mining: SITE-230 plan in `../../docs/claude/pyfa-pa
   written by the oracle, so they are identical to the Go twin's by construction; it refuses when a type
   drifts). Never by hand.
 - `npm run test:pyfa` runs it after the 662 suite and prints its own gate line
-  `Summary ext: N passed, 0 failed.` (3963 today: 45 scenarios, 0 pending); the Go twin runs it as
+  `Summary ext: N passed, 0 failed.` (5323 today: 61 scenarios, 0 pending); the Go twin runs it as
   `TestParityExt`. Every schema key is one assertion, harness tolerance (1 % / 0.01).
 - `npm run diff -- --source=scenarios`: the same scenarios against pyfa live; NOT in `--source=all` yet.
 - A diverging scenario does not go in (neither `pending` nor known-diffs): fix the engine in both repos,
@@ -158,6 +158,8 @@ fit projection, remote reps, mining: SITE-230 plan in `../../docs/claude/pyfa-pa
   Cenobite fighters enter the target's cap simulation like `Fit.addDrain` (resistance, signature reduction,
   range). Found live: a runTime 'normal' single reads the signature BEFORE the MWD (6730 is 'late'), a
   projected fit after it; a LOCAL nos fills the fit's own cap (pyfa forces capacitorNeed = -powerTransferAmount).
+  Projected scram (single or fit): the MWD stays on in the values like pyfa (`prj-scram-mwd-stiletto`,
+  `prj-fit-scram-mwd-stiletto`); the SDE EffectStoppers never touch 6730.
 - The oracle spike stays runnable: `echo '{"op":"selftest"}' | (cd .pyfa && PYTHONPATH=.:_oracle_stubs
   .venv/bin/python ../oracle/pyfa_oracle.py)` (multi-fit command/projected/links, batch isolation,
   heat.py `Thermodynamics` and the graph getters imported headless).
