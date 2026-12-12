@@ -69,7 +69,19 @@ export function oursToSchema(c) {
         remoteReps: remoteRepsToSchema(c),
         mining: miningToSchema(c),
         bombing: bombingToSchema(c),
+        incomingReps: incomingRepsToSchema(c),
     }
+}
+
+/** Remote repairs received from projected sources after pyfa's diminishing returns (Fit._getApplied*Rr),
+ *  derived.incomingReps; a non-finite value is null. */
+function incomingRepsToSchema(c) {
+    const out = {}
+    for (const k of ['shield', 'armor', 'hull', 'armorPreSpool', 'armorFullSpool']) {
+        const v = c.derived.incomingReps[k]
+        out[k] = Number.isFinite(v) ? v : null
+    }
+    return out
 }
 
 /** Outgoing remote reps (pyfa Fit.getRemoteReps at the scenario's spool, 0 and 1) and, summed per type,

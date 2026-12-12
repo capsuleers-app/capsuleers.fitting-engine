@@ -541,6 +541,20 @@ export interface DerivedStats {
     bombing: BombingStats
     /** Command buffs applied to the fit (command fits, generic links, local bursts). */
     commandBonuses: CommandBonus[]
+    /** Remote repairs received from projected sources, after pyfa's diminishing returns. */
+    incomingReps: IncomingRemoteReps
+}
+
+/** Remote repairs received per second from the projected sources (single `projected` and
+ *  `projectedFits`), after pyfa's diminishing returns (Fit._getApplied*Rr: the weight uses the cycle
+ *  truncated to whole seconds, RR_ADDITION 7000, RR_MULTIPLIER 20). Mutadaptive armor at pyfa's default
+ *  spool (1), at 0 and at 1. Not added to `derived.tank` (pyfa adds them in fit.tank). */
+export interface IncomingRemoteReps {
+    shield: number
+    armor: number
+    hull: number
+    armorPreSpool: number
+    armorFullSpool: number
 }
 
 /** A command buff applied to the fit (pyfa `Fit.commandBonuses` after addCommandBonus: one entry per
@@ -655,6 +669,19 @@ export interface CommandFit {
     active: boolean
 }
 
+/** A whole fit projecting its modules, drones and fighters onto the fit (pyfa projectedFits,
+ *  CalcType.PROJECTED), after the local calculation and after the single `projected` sources. `amount` =
+ *  identical copies (every effect repeated, < 1 = none); `projectionRange` = distance in metres for the
+ *  modules (undefined/null = no range falloff), drones and fighters always at 0 like pyfa. The projected
+ *  fit is computed with ITS skills (`skillProfile` absent = All V) and without its own nested fits. */
+export interface ProjectedFit {
+    fit: Fit
+    skillProfile?: SkillProfile
+    amount: number
+    projectionRange?: number | null
+    active: boolean
+}
+
 export interface ProjectedSource {
     id: string
     typeID: number
@@ -684,6 +711,9 @@ export interface ProjectedEffectReport {
     perSecond?: number
     /** Free-form summary the UI can render verbatim. */
     summary: string
+    /** Index in `projectedFits` of the source (null = a single `projected` source). One report per item
+     *  (drones: per active drone) and per copy (`amount` copies = `amount` equal reports). */
+    sourceFitIndex: number | null
 }
 
 /**

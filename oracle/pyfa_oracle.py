@@ -485,6 +485,23 @@ def mining_stats(fit):
 _RED_GIANTS = tuple("Class %d Red Giant Effects" % i for i in range(1, 7))
 
 
+def incoming_reps_stats(fit):
+    # Remote repairs RECEIVED from projected sources (projected modules and
+    # projected fits), after pyfa's diminishing returns: Fit._getApplied*Rr,
+    # the values fit.tank adds to the fit's own repairs. HP/s; every fit emits
+    # them (0 without projections). A sub-second cycle makes pyfa divide by
+    # int(cycleTime) == 0: null, like the other ZeroDivisionErrors.
+    out = {}
+    for key, getter in (("shield", fit._getAppliedShieldRr), ("armor", fit._getAppliedArmorRr),
+                        ("hull", fit._getAppliedHullRr), ("armorPreSpool", fit._getAppliedArmorPreSpoolRr),
+                        ("armorFullSpool", fit._getAppliedArmorFullSpoolRr)):
+        try:
+            out[key] = _num(getter())
+        except ZeroDivisionError:
+            out[key] = None
+    return {"incomingReps": out}
+
+
 def bombing_stats(fit):
     from eos.const import FittingModuleState
     env = 1.0
@@ -568,6 +585,7 @@ def compute_spec(spec):
         rec["stats"].update(remote_reps_stats(fit, spec))
         rec["stats"].update(mining_stats(fit))
         rec["stats"].update(bombing_stats(fit))
+        rec["stats"].update(incoming_reps_stats(fit))
         rec["ok"] = True
         if dropped:
             rec["dropped"] = dropped

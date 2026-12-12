@@ -77,13 +77,15 @@ import {
     buildEcmProjectionReport,
     buildRemoteRepReport,
     collectEffectStoppers,
+    collectIncomingReps,
+    type IncomingRep,
 } from './modifierEngine'
 import { computeLayerEhp, computeTotalEhp } from './derived/ehp'
 import { computeCapacitor } from './derived/capacitor'
 import { computeTank } from './derived/tank'
 import { computeOffense, fighterAbilities } from './derived/offense'
 import { computeStructureMeta } from './derived/structure'
-import { droneCountActive, droneRemoteReps, moduleRemoteReps, remoteRepsTotals } from './derived/remoteReps'
+import { droneCountActive, droneRemoteReps, incomingRemoteRepsTotals, moduleRemoteReps, remoteRepsTotals } from './derived/remoteReps'
 import { miningTotals, moduleMining } from './derived/mining'
 import { computeBombing } from './derived/bombing'
 import type {
@@ -95,6 +97,7 @@ import type {
     FittingDataset,
     ProjectedEffectReport,
     ProjectedSource,
+    ProjectedFit,
     CommandBonus,
     CommandFit,
     CommandLink,
@@ -151,6 +154,8 @@ export interface ComputeFitOptions {
     commandLinks?: CommandLink[]
     /** Whole command fits (computed first, their bursts enter before the links). */
     commandFits?: CommandFit[]
+    /** Whole fits projected onto the fit (after the single `projected` sources). */
+    projectedFits?: ProjectedFit[]
 }
 
 /** The fit after every modifier (Go: engine.FitState). */
@@ -162,6 +167,23 @@ interface FitState {
     fighters: ItemState[]
     projectionReports: ProjectedEffectReport[]
     commandBonuses: CommandBonus[]
+    /** Remote repairs received from the projected sources (derived.incomingReps). */
+    incomingReps: IncomingRep[]
+}
+
+/** An active projected fit, already computed. */
+interface ProjectedFitState {
+    index: number
+    fit: Fit
+    st: FitState
+    amount: number
+    projectionRange: number | undefined
+}
+
+/** Active drones of the stack (0 when the stack is absent). */
+function droneActiveCount(fit: Fit, id: string): number {
+    const d = fit.drones.find(x => x.id === id)
+    return d ? Math.trunc(d.countActive) : 0
 }
 
 /** Every skill of the dataset at V (the default character of a nested fit, like the oracle). */
@@ -184,7 +206,7 @@ export function computeFit(
     dataset: FittingDataset,
     opts: ComputeFitOptions,
 ): ComputedFit {
-    const { ctx, ship, modules, drones, fighters, projectionReports, commandBonuses } = applyModifiers(fit, dataset, opts)
+    const { ctx, ship, modules, drones, fighters, projectionReports, commandBonuses, incomingReps } = applyModifiers(fit, dataset, opts)
     // ---------- Phase 4: derive stats ----------
     // Snapshots first (ship, modules, drones, fighters), then the derived stats.
     const computedShip = snapshotMap(ship)
@@ -223,6 +245,7 @@ export function computeFit(
         mining: miningTotals(ctx, fit),
         bombing: computeBombing(ctx.ship, dataset, opts.systemEffectTypeID ?? null),
         commandBonuses,
+        incomingReps: incomingRemoteRepsTotals(incomingReps),
     }
     // DPS per drone stack = its DRONE breakdown row (pyfa Drone.getDps, active drones).
     for (const b of derived.offense.breakdown) {
@@ -273,6 +296,22 @@ function applyModifiers(
             throw new Error(`commandFits[${i}]: ${(e as Error).message}`)
         }
         commandFitBursts.push({ index: i, bursts: collectBursts(bst.ctx.modules) })
+    }
+    // Projected fits: computed alone too (in pyfa the projector's local calculation does not depend on
+    // the target); applied at the projection pass.
+    const projectedFits: ProjectedFitState[] = []
+    for (const [i, pf] of (opts.projectedFits ?? []).entries()) {
+        if (!pf.active || pf.amount < 1) continue
+        let pst: FitState
+        try {
+            pst = nestedState(pf.fit, pf.skillProfile, dataset)
+        } catch (e) {
+            throw new Error(`projectedFits[${i}]: ${(e as Error).message}`)
+        }
+        const tag = `fit:${i}`
+        for (const it of [...pst.modules, ...pst.drones, ...pst.fighters]) it.projectedFrom = tag
+        projectedFits.push({ index: i, fit: pf.fit, st: pst, amount: pf.amount,
+            projectionRange: pf.projectionRange ?? undefined })
     }
     const ship = makeShipState(shipType)
     const character = makeCharacterState(SYNTHETIC_CHARACTER_TYPE as any)
@@ -508,9 +547,15 @@ function applyModifiers(
     //   - Friendly buff projections (Remote Sensor Booster effect 6427 +
     //     Remote Tracking Computer 6428) bypass that gate but are gated
     //     by `disallowAssistance` instead — applied per-handler.
+    //
+    // Single `projected` sources first (bare items), then `projectedFits` (items already computed with the
+    // projector's skills and bonuses), like pyfa: projectedModules in the local loop, projectedFits after
+    // the whole local calculation (CalcType.PROJECTED).
     const projectionReports: ProjectedEffectReport[] = []
+    const incomingReps: IncomingRep[] = []
     const offensiveModifiersDisallowed = ctx.ship.getFinal(872, 0) > 0
-    const FRIENDLY_PROJECTION_EFFECT_IDS = new Set([6427, 6428])
+    const FRIENDLY_PROJECTION_EFFECT_IDS = [6427, 6428]
+    const isFriendly = (item: ItemState) => FRIENDLY_PROJECTION_EFFECT_IDS.some(eid => item.effectIDs.has(eid))
     if (opts.projected && opts.projected.length > 0) {
         const previousTarget = ctx.target
         ctx.target = ctx.ship
@@ -532,79 +577,48 @@ function applyModifiers(
             // Apply only when the projection is ACTIVE (or OVERLOAD) — an
             // ECM module sitting offline doesn't jam anything.
             if (projectedItem.state === 'ACTIVE' || projectedItem.state === 'OVERLOAD') {
-                // Friendly-vs-hostile detection — friendly RSB/RTC bypass
-                // the disallowOffensiveModifiers gate but get gated by
+                // Friendly RSB/RTC bypass the disallowOffensiveModifiers gate but get gated by
                 // disallowAssistance inside their own handlers.
-                let isFriendly = false
-                for (const eid of FRIENDLY_PROJECTION_EFFECT_IDS) {
-                    if (projectedItem.effectIDs.has(eid)) { isFriendly = true; break }
-                }
-                if (!isFriendly && offensiveModifiersDisallowed) {
-                    // Skip hostile data-driven AND legacy dispatch entirely.
-                    continue
-                }
+                if (!isFriendly(projectedItem) && offensiveModifiersDisallowed) continue
                 applySourceItem(projectedItem, ctx, dataset)
                 if (projectedItem.charge) applySourceItem(projectedItem.charge, ctx, dataset)
-                // Legacy projection-falloff EWAR (web/damp/paint/track/
-                // guidance) — empty modifierInfo in the SDE so the
-                // generic dispatch above won't catch them. Reads
-                // `projectionRange` off the source so range falloff
-                // attenuates the magnitude.
+                // Legacy projection-falloff EWAR (web/damp/paint/track/guidance): empty modifierInfo in the
+                // SDE, range falloff from `projectionRange`.
                 applyLegacyProjectionEwar(projectedItem, ps.projectionRange, ctx)
-
-                // Fighter projection abilities (web / cap-neut). Empty
-                // modifierInfo on each fighter ability effect; Pyfa
-                // hardcodes them. Scram/tackle are handled separately
-                // via collectEffectStoppers in the pre-pass above.
-                for (const fighterReport of applyLegacyFighterProjection(projectedItem, ctx)) {
-                    projectionReports.push(fighterReport)
+                incomingReps.push(...collectIncomingReps(projectedItem, ps.projectionRange, ctx))
+                projectionReports.push(...projectionReportsFor(projectedItem, ps.projectionRange, ctx, null))
+            }
+        }
+        ctx.target = previousTarget
+    }
+    if (projectedFits.length > 0) {
+        const previousTarget = ctx.target
+        ctx.target = ctx.ship
+        const apply = (src: ItemState, distance: number | undefined, idx: number) => {
+            if (src.state !== 'ACTIVE' && src.state !== 'OVERLOAD') return
+            if (!isFriendly(src) && offensiveModifiersDisallowed) return
+            applySourceItem(src, ctx, dataset, 'projected')
+            applyLegacyProjectionEwar(src, distance, ctx)
+            incomingReps.push(...collectIncomingReps(src, distance, ctx))
+            projectionReports.push(...projectionReportsFor(src, distance, ctx, idx))
+        }
+        for (const pf of projectedFits) {
+            // pyfa __runProjectionEffects: drones and fighters at range 0, then the modules at the
+            // projection range, each repeated `amount` times.
+            for (let c = 0; c < pf.amount; c++) {
+                // Drones: every effect once per active drone (pyfa: amountActive times, non-'grouped').
+                for (const d of pf.st.drones) {
+                    const n = droneActiveCount(pf.fit, d.id)
+                    for (let k = 0; k < n; k++) apply(d, 0, pf.index)
                 }
-
-                // Remote-rep / cap-warfare / ECM projections don't write
-                // afflictions — they emit per-second metrics into the
-                // ProjectedEffectReport surface so the UI can render
-                // "incoming reps" / "incoming drain" / "jam chance".
-                const repReport = buildRemoteRepReport(projectedItem, ps.projectionRange, ctx)
-                if (repReport) {
-                    const kind = repReport.layer === 'SHIELD' ? 'REMOTE_REP_SHIELD' as const
-                        : repReport.layer === 'ARMOR'  ? 'REMOTE_REP_ARMOR'  as const
-                        : 'REMOTE_REP_HULL' as const
-                    projectionReports.push({
-                        typeID: projectedItem.typeID,
-                        kind,
-                        perSecond: repReport.perSecond,
-                        summary: `${repReport.layer} rep incoming: ${repReport.perSecond.toFixed(1)} HP/s`,
-                    })
-                    continue
-                }
-                const capReport = buildCapWarfareReport(projectedItem, ps.projectionRange, ctx)
-                if (capReport) {
-                    const sign = capReport.perSecond >= 0 ? 'drain' : 'injection'
-                    projectionReports.push({
-                        typeID: projectedItem.typeID,
-                        kind: capReport.kind,
-                        perSecond: capReport.perSecond,
-                        summary: `Cap ${sign}: ${Math.abs(capReport.perSecond).toFixed(1)} GJ/s`,
-                    })
-                    continue
-                }
-                const ecmReport = buildEcmProjectionReport(projectedItem, ps.projectionRange, ctx)
-                if (ecmReport) {
-                    projectionReports.push({
-                        typeID: projectedItem.typeID,
-                        kind: 'ECM',
-                        jamChance: ecmReport.jamChance,
-                        summary: `Per-cycle jam chance ${(ecmReport.jamChance * 100).toFixed(1)}%`,
-                    })
-                    continue
-                }
-                projectionReports.push(buildProjectionReport(projectedItem, ctx))
+                for (const f of pf.st.fighters) apply(f, 0, pf.index)
+                for (const m of pf.st.modules) apply(m, pf.projectionRange, pf.index)
             }
         }
         ctx.target = previousTarget
     }
 
-    return { ctx, ship, modules, drones, fighters, projectionReports, commandBonuses }
+    return { ctx, ship, modules, drones, fighters, projectionReports, commandBonuses, incomingReps }
 }
 
 function snapshotMap(item: ReturnType<typeof makeShipState>): Map<number, ComputedAttribute> {
@@ -634,7 +648,58 @@ function snapshotMap(item: ReturnType<typeof makeShipState>): Map<number, Comput
  * report is purely descriptive. ECM is stochastic — we compute the per-cycle
  * jam chance against the ship's sensor strength and surface it.
  */
-function buildProjectionReport(source: ItemState, ctx: FitContext): ProjectedEffectReport {
+/** The reports of an active projected source (fighter abilities first, then incoming remote rep, cap
+ *  warfare, ECM, or the generic one). `sourceFitIndex` null = a single `projected` source. */
+function projectionReportsFor(
+    item: ItemState,
+    distance: number | undefined,
+    ctx: FitContext,
+    sourceFitIndex: number | null,
+): ProjectedEffectReport[] {
+    const out: ProjectedEffectReport[] = []
+    for (const fr of applyLegacyFighterProjection(item, ctx)) out.push({ ...fr, sourceFitIndex })
+    const repReport = buildRemoteRepReport(item, distance, ctx)
+    if (repReport) {
+        const kind = repReport.layer === 'SHIELD' ? 'REMOTE_REP_SHIELD' as const
+            : repReport.layer === 'ARMOR' ? 'REMOTE_REP_ARMOR' as const
+            : 'REMOTE_REP_HULL' as const
+        out.push({
+            typeID: item.typeID,
+            kind,
+            perSecond: repReport.perSecond,
+            summary: `${repReport.layer} rep incoming: ${repReport.perSecond.toFixed(1)} HP/s`,
+            sourceFitIndex,
+        })
+        return out
+    }
+    const capReport = buildCapWarfareReport(item, distance, ctx)
+    if (capReport) {
+        const sign = capReport.perSecond >= 0 ? 'drain' : 'injection'
+        out.push({
+            typeID: item.typeID,
+            kind: capReport.kind,
+            perSecond: capReport.perSecond,
+            summary: `Cap ${sign}: ${Math.abs(capReport.perSecond).toFixed(1)} GJ/s`,
+            sourceFitIndex,
+        })
+        return out
+    }
+    const ecmReport = buildEcmProjectionReport(item, distance, ctx)
+    if (ecmReport) {
+        out.push({
+            typeID: item.typeID,
+            kind: 'ECM',
+            jamChance: ecmReport.jamChance,
+            summary: `Per-cycle jam chance ${(ecmReport.jamChance * 100).toFixed(1)}%`,
+            sourceFitIndex,
+        })
+        return out
+    }
+    out.push({ ...buildProjectionReport(item, ctx), sourceFitIndex })
+    return out
+}
+
+function buildProjectionReport(source: ItemState, ctx: FitContext): Omit<ProjectedEffectReport, 'sourceFitIndex'> {
     const cls = classifyEwar(source)
     if (!cls) {
         return { typeID: source.typeID, kind: 'OTHER', summary: `${source.kind} module projected` }
@@ -674,7 +739,7 @@ function deriveStats(
     damageProfile: DamageProfile | null,
     fit: Fit,
     projectionReports: ProjectedEffectReport[],
-): Omit<DerivedStats, 'remoteReps' | 'mining' | 'bombing' | 'commandBonuses'> {
+): Omit<DerivedStats, 'remoteReps' | 'mining' | 'bombing' | 'commandBonuses' | 'incomingReps'> {
     const ship = ctx.ship
 
     const slotUsed: Record<SlotType, number> = { HI: 0, MED: 0, LO: 0, RIG: 0, SUBSYSTEM: 0, SERVICE: 0 }

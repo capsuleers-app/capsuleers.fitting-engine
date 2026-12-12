@@ -146,7 +146,10 @@ function scaleForPipeline(
  * implant or booster — and only then `outgoing`, by which point each implant's
  * bonus attribute already carries the whole set multiplier.
  */
-export type ApplyPass = 'all' | 'peer' | 'outgoing' | 'earliest'
+// 'projected': items of an already-computed projected fit: ONLY the modifiers towards the target
+// (domain targetID), like pyfa which under forceProjected runs only 'projected' effects (no own effects,
+// overheat or charge bonuses, already part of the source fit's own calculation).
+export type ApplyPass = 'all' | 'peer' | 'outgoing' | 'earliest' | 'projected'
 
 /**
  * Effects pyfa runs at `runTime = 'earliest'` — ahead of every other effect of
@@ -215,7 +218,7 @@ export function applySourceItem(
         // via the Projected panel), the corresponding local module effect
         // doesn't fire. Other local items (drones, fighters, implants)
         // are out of scope for ship-mounted prop modules.
-        if (isLocalModule && ctx.stoppedLocalEffectIDs.has(eid)) continue
+        if (isLocalModule && pass !== 'projected' && ctx.stoppedLocalEffectIDs.has(eid)) continue
         // A booster's DRAWBACKS are opt-in and default to off (pyfa:
         // `BoosterSideEffect.active = False`). Applying them unconditionally
         // penalises a pilot who never rolled them — a Strong Blue Pill was
@@ -226,6 +229,7 @@ export function applySourceItem(
         if (!effect) continue
         if (!source.appliesAtState(effect)) continue
         for (const mi of effect.modifierInfo) {
+            if (pass === 'projected' && mi.domain !== 'targetID' && mi.domain !== 'target') continue
             if (pass === 'peer' || pass === 'outgoing') {
                 const peer = isPeerModifier(source, mi, ctx, effect.id)
                 if (pass === 'peer' ? !peer : peer) continue
@@ -331,9 +335,10 @@ export function applyLegacyFighterProjection(
     if (fighter.effectIDs.has(6435)) {
         const pen = fighter.getFinal(ATTR_FIGHTER_WEB_SPEED_PEN, 0)
         if (pen !== 0) {
+            const [srcKind, srcID] = fighter.afflictionSource('fighter')
             ctx.ship.addAffliction(ATTR_MAX_VEL, {
-                sourceKind: 'fighter',
-                sourceID: fighter.id,
+                sourceKind: srcKind,
+                sourceID: srcID,
                 operation: 'PostPercent',
                 value: pen / 100,
                 stackingGroup: `default:${ATTR_MAX_VEL}`,
@@ -415,9 +420,10 @@ export function applyOneModifier(
     // (the Siege Module slows the ship unpenalised while penalising a torpedo's
     // velocity). See computeStackingGroup.
     for (const target of targets) {
+        const [srcKind, srcID] = source.afflictionSource(mapSourceKind(source.kind))
         const affliction: ModifierAffliction = {
-            sourceKind: mapSourceKind(source.kind),
-            sourceID: source.id,
+            sourceKind: srcKind,
+            sourceID: srcID,
             operation: op,
             value,
             stackingGroup: computeStackingGroup(source, mi, dataset, effect, target, ctx),
@@ -1850,6 +1856,9 @@ interface ProjectionDef {
      *  Tracking Computer). Default false (hostile EWAR). Gates on
      *  `disallowAssistance` instead of `disallowOffensiveModifiers`. */
     friendly?: boolean
+    /** Drone effects (6690-6694): no range falloff, full effect when maxRange >= distance (pyfa:
+     *  `if maxRange < (projectionRange or 0): return`). */
+    entity?: boolean
 }
 
 /**
@@ -1989,6 +1998,21 @@ const PROJECTION_EWAR_DEFS: ReadonlyArray<ProjectionDef> = [
             { srcAttr: ATTR_FALLOFF_BONUS,        tgtAttr: ATTR_FALLOFF },
         ],
     },
+    // Drone entity effects (web / paint / damp / track drones).
+    { effectID: 6690, target: { kind: 'ship' }, entity: true, pairs: [{ srcAttr: ATTR_SPEED_FACTOR, tgtAttr: ATTR_MAX_VELOCITY }] },
+    { effectID: 6692, target: { kind: 'ship' }, entity: true, pairs: [{ srcAttr: ATTR_SIGNATURE_RADIUS_BONUS_LEGACY, tgtAttr: ATTR_SIGNATURE_RADIUS }] },
+    { effectID: 6693, target: { kind: 'ship' }, entity: true, pairs: [
+        { srcAttr: ATTR_MAX_TARGET_RANGE_BONUS, tgtAttr: ATTR_MAX_TARGET_RANGE },
+        { srcAttr: ATTR_SCAN_RESOLUTION_BONUS,  tgtAttr: ATTR_SCAN_RESOLUTION },
+    ] },
+    { effectID: 6694,
+      target: { kind: 'modulesRequiringSkill', skillID: SKILL_GUNNERY },
+      entity: true,
+      pairs: [
+          { srcAttr: ATTR_TRACKING_SPEED_BONUS, tgtAttr: ATTR_TRACKING_SPEED },
+          { srcAttr: ATTR_MAX_RANGE_BONUS,      tgtAttr: ATTR_MAX_RANGE },
+          { srcAttr: ATTR_FALLOFF_BONUS,        tgtAttr: ATTR_FALLOFF },
+      ] },
 ]
 
 /**
@@ -2010,7 +2034,8 @@ function applyProjectionEwarEffect(
 ): void {
     const optimal = srcMod.getFinal(ATTR_RANGE_OPTIMAL, 0)
     const falloff = srcMod.getFinal(ATTR_RANGE_FALLOFF, 0)
-    const factor = calculateProjectionRangeFactor(optimal, falloff, distance)
+    let factor = calculateProjectionRangeFactor(optimal, falloff, distance)
+    if (def.entity === true) factor = distance !== undefined && distance !== null && optimal < distance ? 0 : 1
     if (factor === 0) return
 
     // Honour the appropriate gate flag on the target ship. Hostile EWAR
@@ -2022,12 +2047,16 @@ function applyProjectionEwarEffect(
     const pushAffliction = (target: ItemState, srcAttr: number, tgtAttr: number) => {
         const raw = srcMod.getFinal(srcAttr, 0)
         if (raw === 0) return
+        // The attribute's "default" penalty group, like pyfa's handlers (stackingPenalties=True with no
+        // penaltyGroup): the projection is penalised together with the modules and local buffs on the same
+        // attribute (e.g. painter + MWD bloom, Remote Sensor Booster + Sensor Optimization).
+        const [srcKind, srcID] = srcMod.afflictionSource('module')
         target.addAffliction(tgtAttr, {
-            sourceKind: 'module',  // projected hostile module
-            sourceID: srcMod.id,
+            sourceKind: srcKind,
+            sourceID: srcID,
             operation: 'PostPercent',
             value: (raw / 100) * factor,
-            stackingGroup: `proj:${def.effectID}:${tgtAttr}`,
+            stackingGroup: `default:${tgtAttr}`,
         })
     }
 
@@ -2137,6 +2166,52 @@ export function buildRemoteRepReport(
         return { layer: def.layer, perSecond: amount / cycleSec, effectID: def.effectID }
     }
     return null
+}
+
+/** One remote repair received (an entry of pyfa's fit._shieldRr/_armorRr/_hullRr): HP per cycle already
+ *  scaled by range, cycle in seconds; spoolMax/spoolStep only for the Mutadaptive (7166). */
+export interface IncomingRep {
+    layer: 'SHIELD' | 'ARMOR' | 'HULL'
+    amount: number
+    cycleSec: number
+    mutadapt: boolean
+    spoolMax: number
+    spoolStep: number
+}
+
+const NANITE_REPAIR_PASTE_TYPE_ID = 28668
+
+/** The remote-repair entries a projected source adds to the fit, port of the pyfa handlers 6185 (hull),
+ *  6186 (shield), 6188 (armor), 6651 (ancillary armor: x3 with Nanite Repair Paste), 6652 (ancillary
+ *  shield), 6687-6689 (maintenance drones: no falloff, nothing if maxRange < distance), 7166 (Mutadaptive,
+ *  spool). A target with disallowAssistance receives none. */
+export function collectIncomingReps(src: ItemState, distance: number | undefined | null, ctx: FitContext): IncomingRep[] {
+    if (ctx.ship.getFinal(ATTR_DISALLOW_ASSISTANCE, 0) > 0) return []
+    const d = distance ?? undefined
+    const factor = calculateProjectionRangeFactor(src.getFinal(ATTR_RANGE_OPTIMAL, 0), src.getFinal(ATTR_RANGE_FALLOFF, 0), d)
+    const cycle = src.getFinal(ATTR_DURATION_MS, 0) / 1000
+    const out: IncomingRep[] = []
+    const rep = (layer: IncomingRep['layer'], amount: number): IncomingRep =>
+        ({ layer, amount, cycleSec: cycle, mutadapt: false, spoolMax: 0, spoolStep: 0 })
+    if (src.effectIDs.has(6185)) out.push(rep('HULL', src.getFinal(ATTR_HULL_REP_AMOUNT, 0) * factor))
+    if (src.effectIDs.has(6186)) out.push(rep('SHIELD', src.getFinal(ATTR_SHIELD_REP_AMOUNT, 0) * factor))
+    if (src.effectIDs.has(6188)) out.push(rep('ARMOR', src.getFinal(ATTR_ARMOR_REP_AMOUNT, 0) * factor))
+    if (src.effectIDs.has(6651)) {
+        const multiplier = src.charge !== null && src.charge.typeID === NANITE_REPAIR_PASTE_TYPE_ID ? 3 : 1
+        out.push(rep('ARMOR', src.getFinal(ATTR_ARMOR_REP_AMOUNT, 0) * multiplier * factor))
+    }
+    if (src.effectIDs.has(6652)) out.push(rep('SHIELD', src.getFinal(ATTR_SHIELD_REP_AMOUNT, 0) * factor))
+    if (src.effectIDs.has(6687) || src.effectIDs.has(6688) || src.effectIDs.has(6689)) {
+        const inRange = !(d !== undefined && src.getFinal(ATTR_RANGE_OPTIMAL, 0) < d)
+        if (inRange && src.effectIDs.has(6687)) out.push(rep('ARMOR', src.getFinal(ATTR_ARMOR_REP_AMOUNT, 0)))
+        if (inRange && src.effectIDs.has(6688)) out.push(rep('SHIELD', src.getFinal(ATTR_SHIELD_REP_AMOUNT, 0)))
+        if (inRange && src.effectIDs.has(6689)) out.push(rep('HULL', src.getFinal(ATTR_HULL_REP_AMOUNT, 0)))
+    }
+    if (src.effectIDs.has(7166)) {
+        out.push({ layer: 'ARMOR', amount: src.getFinal(ATTR_ARMOR_REP_AMOUNT, 0) * factor, cycleSec: cycle,
+            mutadapt: true, spoolMax: src.getFinal(2797, 0), spoolStep: src.getFinal(2796, 0) })
+    }
+    return out
 }
 
 /** Cap warfare effect IDs — neut (drain), nos (drain w/ refund), RCT

@@ -73,7 +73,10 @@ export function computeOurs(computeFit, dataset, ourFit, spec, skillProfile, dam
         ...(spec.commandLinks?.length ? { commandLinks: spec.commandLinks } : {}),
         // skillProfile absent: the engine's default for nested fits (All V, like the oracle).
         ...(spec.commandFits?.length ? { commandFits: spec.commandFits.map(c => ({
-            fit: scenarioToOurFit(nestedFitSpec(c.fit)), active: c.active ?? true })) } : {}) })
+            fit: scenarioToOurFit(nestedFitSpec(c.fit)), active: c.active ?? true })) } : {}),
+        ...(spec.projectedFits?.length ? { projectedFits: spec.projectedFits.map(p => ({
+            fit: scenarioToOurFit(nestedFitSpec(p.fit)), amount: p.amount ?? 1,
+            projectionRange: p.projectionRange ?? undefined, active: p.active ?? true })) } : {}) })
     return flatten(oursToSchema(c))
 }
 

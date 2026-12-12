@@ -511,6 +511,13 @@ export const LEGACY_EFFECT_IDS: ReadonlyArray<LegacyEffectEntry> = [
     { id: 6684, name: null, handler: 'modifierEngine::PROJECTION_EWAR_DEFS (Standup damp)' },
     { id: 6685, name: null, handler: 'modifierEngine::buildEcmProjectionReport (Standup ECM)' },
     { id: 6686, name: null, handler: 'modifierEngine::PROJECTION_EWAR_DEFS (Standup track / guidance)' },
+    { id: 6687, name: null, handler: 'modifierEngine::collectIncomingReps (drone armor)' },
+    { id: 6688, name: null, handler: 'modifierEngine::collectIncomingReps (drone shield)' },
+    { id: 6689, name: null, handler: 'modifierEngine::collectIncomingReps (drone hull)' },
+    { id: 6690, name: null, handler: 'modifierEngine::PROJECTION_EWAR_DEFS (drone web)' },
+    { id: 6692, name: null, handler: 'modifierEngine::PROJECTION_EWAR_DEFS (drone paint)' },
+    { id: 6693, name: null, handler: 'modifierEngine::PROJECTION_EWAR_DEFS (drone damp)' },
+    { id: 6694, name: null, handler: 'modifierEngine::PROJECTION_EWAR_DEFS (drone track)' },
     { id: 6714, name: null, handler: 'modifierEngine::buildEcmProjectionReport (ECM Burst)' },
     // AB / MWD activation (modifierEngine applyLegacyPropMods).
     { id: 6730, name: null, handler: 'modifierEngine::applyLegacyPropMods (MWD)' },
@@ -636,14 +643,7 @@ export const OUT_OF_SCOPE_EFFECT_IDS: ReadonlyArray<LegacyEffectEntry> = [
     { id: 104,  name: null, handler: 'OUT-OF-SCOPE :: fofMissileLaunching (charge marker; launchers use 101)' },
     { id: 2971, name: null, handler: 'OUT-OF-SCOPE :: bombLaunching (bomb charge marker; launchers use 101)' },
     // ---- NPC entity-only effects (used by NPC ships/structures, not player-fittable). ----
-    { id: 6687, name: null, handler: 'OUT-OF-SCOPE :: npcEntityRemoteArmorRepairer' },
-    { id: 6688, name: null, handler: 'OUT-OF-SCOPE :: npcEntityRemoteShieldBooster' },
-    { id: 6689, name: null, handler: 'OUT-OF-SCOPE :: npcEntityRemoteHullRepairer' },
-    { id: 6690, name: null, handler: 'OUT-OF-SCOPE :: remoteWebifierEntity' },
     { id: 6691, name: null, handler: 'OUT-OF-SCOPE :: entityEnergyNeutralizerFalloff' },
-    { id: 6692, name: null, handler: 'OUT-OF-SCOPE :: remoteTargetPaintEntity' },
-    { id: 6693, name: null, handler: 'OUT-OF-SCOPE :: remoteSensorDampEntity' },
-    { id: 6694, name: null, handler: 'OUT-OF-SCOPE :: npcEntityWeaponDisruptor' },
     { id: 6695, name: null, handler: 'OUT-OF-SCOPE :: entityECMFalloff' },
     // ---- Fighter ability projection markers still deferred ----
     // ECM (6437): fits the existing buildEcmProjectionReport shape but the
