@@ -56,7 +56,7 @@ export function scenarioSpec(sc) {
 /** The engine side of every comparison (harness and ext suite): All-V, Uniform, the spec's options. */
 export function computeOurs(computeFit, dataset, ourFit, spec, skillProfile, damageProfile) {
     const c = computeFit(ourFit, dataset, { skillProfile, damageProfile, systemEffectTypeID: spec.systemEffectTypeID ?? null })
-    return flatten(oursToSchema(c.derived))
+    return flatten(oursToSchema(c))
 }
 
 /** run-diff's toOurFit, for the ext suite (same mapping). */

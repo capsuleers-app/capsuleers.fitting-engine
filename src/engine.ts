@@ -77,7 +77,7 @@ import {
 import { computeLayerEhp, computeTotalEhp } from './derived/ehp'
 import { computeCapacitor } from './derived/capacitor'
 import { computeTank } from './derived/tank'
-import { computeOffense } from './derived/offense'
+import { computeOffense, fighterAbilities } from './derived/offense'
 import { computeStructureMeta } from './derived/structure'
 import type {
     ComputedAttribute,
@@ -478,31 +478,52 @@ export function computeFit(
     }
 
     // ---------- Phase 4: derive stats ----------
+    // Snapshots first (ship, modules, drones, fighters), then the derived stats.
+    const computedShip = snapshotMap(ship)
+    const computedModules: ComputedFit['modules'] = new Map(modules.map(m => [m.id, {
+        fitModuleID: m.id,
+        typeID: m.typeID,
+        slotType: (m.slotType() ?? 'LO') as SlotType,
+        state: m.state,
+        attributes: snapshotMap(m),
+        effectiveCpu: m.getFinal(ATTR.CPU_USED, 0),
+        effectivePower: m.getFinal(ATTR.POWER_USED, 0),
+    }]))
+    const computedDrones: ComputedFit['drones'] = new Map(drones.map(d => [d.id, {
+        fitDroneID: d.id,
+        typeID: d.typeID,
+        attributes: snapshotMap(d),
+        dps: 0,
+    }]))
+    const computedFighters: ComputedFit['fighters'] = new Map(fighters.map(f => [f.id, {
+        fitFighterID: f.id,
+        typeID: f.typeID,
+        attributes: snapshotMap(f),
+        abilities: [] as Array<{ effectID: number; enabled: boolean; dps: number }>,
+    }]))
+    const derived = deriveStats(ctx, dataset, opts.damageProfile ?? null, fit, projectionReports)
+    // DPS per drone stack = its DRONE breakdown row (pyfa Drone.getDps, active drones).
+    for (const b of derived.offense.breakdown) {
+        const dr = computedDrones.get(b.sourceID)
+        if (b.kind === 'DRONE' && dr && dr.typeID === b.typeID) dr.dps = b.dps
+    }
+    // Abilities per squadron (pyfa Fighter.getDpsPerEffect): default state and squadron DPS.
+    for (const ff of fit.fighters ?? []) {
+        const fc = computedFighters.get(ff.id)
+        if (!fc) continue
+        const f = fighters.find(x => x.id === ff.id)
+        if (!f) continue
+        for (const a of fighterAbilities(f, ff.count)) {
+            fc.abilities.push({ effectID: a.effectID, enabled: a.enabled, dps: a.dps })
+        }
+    }
     return {
         fit,
-        ship: snapshotMap(ship),
-        modules: new Map(modules.map(m => [m.id, {
-            fitModuleID: m.id,
-            typeID: m.typeID,
-            slotType: (m.slotType() ?? 'LO') as SlotType,
-            state: m.state,
-            attributes: snapshotMap(m),
-            effectiveCpu: m.getFinal(ATTR.CPU_USED, 0),
-            effectivePower: m.getFinal(ATTR.POWER_USED, 0),
-        }])),
-        drones: new Map(drones.map(d => [d.id, {
-            fitDroneID: d.id,
-            typeID: d.typeID,
-            attributes: snapshotMap(d),
-            dps: 0,  // Phase 3
-        }])),
-        fighters: new Map(fighters.map(f => [f.id, {
-            fitFighterID: f.id,
-            typeID: f.typeID,
-            attributes: snapshotMap(f),
-            abilities: [],  // Phase 3
-        }])),
-        derived: deriveStats(ctx, dataset, opts.damageProfile ?? null, fit, projectionReports),
+        ship: computedShip,
+        modules: computedModules,
+        drones: computedDrones,
+        fighters: computedFighters,
+        derived,
     }
 }
 

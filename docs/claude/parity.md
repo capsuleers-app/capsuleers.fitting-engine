@@ -122,7 +122,7 @@ fit projection, remote reps, mining: SITE-230 plan in `../../docs/claude/pyfa-pa
   written by the oracle, so they are identical to the Go twin's by construction; it refuses when a type
   drifts). Never by hand.
 - `npm run test:pyfa` runs it after the 662 suite and prints its own gate line
-  `Summary ext: N passed, 0 failed.` (528 today: 12 scenarios + 3 pending); the Go twin runs it as
+  `Summary ext: N passed, 0 failed.` (794 today: 17 scenarios + 3 pending); the Go twin runs it as
   `TestParityExt`. Every schema key is one assertion, harness tolerance (1 % / 0.01).
 - `npm run diff -- --source=scenarios`: the same scenarios against pyfa live; NOT in `--source=all` yet.
 - A diverging scenario does not go in (neither `pending` nor known-diffs): fix the engine in both repos,
@@ -131,6 +131,11 @@ fit projection, remote reps, mining: SITE-230 plan in `../../docs/claude/pyfa-pa
   fits, 925 cases): 727 equal to pyfa; the rest does not depend on the beacon (already off without one:
   Manticore bomb DPS, Thanatos fighters, Vexor neut/nos/smartbomb cap) plus the Punisher cap under a C4
   Pulsar (cycle times rounded here, int()-truncated in pyfa) and 29193/30391, which pyfa cannot project.
+  Bomb and fighters fixed in fix/fighter-bomb-dps (`dps-*` scenarios): weapon cycle + `moduleReactivationDelay`,
+  per-ability fighter duration, squadron clamped to `fighterSquadronMaxSize`, abilities switched on like pyfa.
+- Schema: `offense.droneDps` = drones + fighters (like pyfa's `getDroneDps`); per item, summed per type,
+  `offense.droneDpsByType.<typeID>`, `offense.fighterAbilityDps.<typeID>.<effectID>` and
+  `offense.fighterAbilityEnabled.<typeID>.<effectID>` (= `drones[id].dps`, `fighters[id].abilities`).
 - The oracle spike stays runnable: `echo '{"op":"selftest"}' | (cd .pyfa && PYTHONPATH=.:_oracle_stubs
   .venv/bin/python ../oracle/pyfa_oracle.py)` (multi-fit command/projected/links, batch isolation,
   heat.py `Thermodynamics` and the graph getters imported headless).

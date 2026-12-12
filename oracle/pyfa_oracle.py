@@ -354,6 +354,18 @@ def stats(fit):
     wdps = fit.getWeaponDps(spoolOptions=_SPOOL); ddps = fit.getDroneDps()
     tdps = fit.getTotalDps(spoolOptions=_SPOOL)
     wvol = fit.getWeaponVolley(spoolOptions=_SPOOL)
+    # Per item, summed per type (engine: drones[id].dps, fighters[id].abilities).
+    drone_by_type, ability_dps, ability_on = {}, {}, {}
+    for d in fit.drones:
+        k = str(d.item.ID)
+        drone_by_type[k] = drone_by_type.get(k, 0.0) + (_num(d.getDps().total) or 0.0)
+    for f in fit.fighters:
+        per_effect = f.getDpsPerEffect()
+        for a in f.abilities:
+            k = "%d.%d" % (f.item.ID, a.effectID)
+            dps = per_effect.get(a.effectID)
+            ability_dps[k] = ability_dps.get(k, 0.0) + ((_num(dps.total) or 0.0) if dps is not None else 0.0)
+            ability_on[k] = bool(a.active)
 
     return {
         "fitting": {
@@ -370,6 +382,7 @@ def stats(fit):
         "offense": {
             "weaponDps": _num(getattr(wdps, "total", 0)), "droneDps": _num(getattr(ddps, "total", 0)),
             "totalDps": _num(getattr(tdps, "total", 0)), "alphaStrike": _num(getattr(wvol, "total", 0)),
+            "droneDpsByType": drone_by_type, "fighterAbilityDps": ability_dps, "fighterAbilityEnabled": ability_on,
         },
         "capacitor": {
             "capacity": _num(S("capacitorCapacity")),

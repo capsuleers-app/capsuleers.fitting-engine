@@ -13,8 +13,9 @@
 
 const pct = (resonanceResist) => (resonanceResist == null ? null : resonanceResist * 100)
 
-/** Map our engine's `derived` block to the common schema (matches pyfa_oracle). */
-export function oursToSchema(d) {
+/** Map our engine's output (`computeFit()`) to the common schema (matches pyfa_oracle). */
+export function oursToSchema(c) {
+    const d = c.derived
     const def = d.defense, off = d.offense, cap = d.capacitor, nav = d.navigation, tgt = d.targeting, fit = d.fitting
     const R = (layer) => ({
         em: pct(layer.resistances.em), thermal: pct(layer.resistances.thermal),
@@ -35,7 +36,8 @@ export function oursToSchema(d) {
             ehpHull: def.hull.ehpAgainstProfile, ehpTotal: def.ehpTotalAgainstProfile,
         },
         offense: {
-            weaponDps: off.weaponDps, droneDps: off.droneDps,
+            // pyfa's getDroneDps() counts drones AND fighters.
+            weaponDps: off.weaponDps, droneDps: off.droneDps + off.fighterDps,
             totalDps: off.totalDps,
             // pyfa's getWeaponVolley() counts every weapon EXCEPT drones/
             // fighters (which fire continuously, no synchronized volley) —
@@ -45,6 +47,10 @@ export function oursToSchema(d) {
             alphaStrike: (off.breakdown ?? [])
                 .filter(b => b.kind !== 'DRONE' && b.kind !== 'FIGHTER')
                 .reduce((s, b) => s + (b.alpha ?? 0), 0),
+            // Per item (pyfa Drone.getDps, Fighter.getDpsPerEffect + FighterAbility.active), summed per
+            // type so that the key does not depend on the order of the stacks: drones[id].dps,
+            // fighters[id].abilities.
+            ...perItemDps(c),
         },
         capacitor: {
             capacity: cap.capacity, stable: cap.stable,
@@ -61,6 +67,21 @@ export function oursToSchema(d) {
             droneControlRange: (d.drones?.controlRange ?? 0) / 1000 || null,
         },
     }
+}
+
+function perItemDps(c) {
+    const droneDpsByType = {}, fighterAbilityDps = {}, fighterAbilityEnabled = {}
+    for (const dr of c.drones.values()) {
+        droneDpsByType[dr.typeID] = (droneDpsByType[dr.typeID] ?? 0) + dr.dps
+    }
+    for (const fg of c.fighters.values()) {
+        for (const a of fg.abilities) {
+            const k = `${fg.typeID}.${a.effectID}`
+            fighterAbilityDps[k] = (fighterAbilityDps[k] ?? 0) + a.dps
+            fighterAbilityEnabled[k] = a.enabled
+        }
+    }
+    return { droneDpsByType, fighterAbilityDps, fighterAbilityEnabled }
 }
 
 /** Flatten nested schema to { 'group.path': value }. */

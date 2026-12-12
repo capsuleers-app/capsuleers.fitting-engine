@@ -1250,5 +1250,176 @@
     "active": true
    }
   ]
+ },
+ {
+  "id": "dps-manticore-bomb",
+  "note": "Manticore, 3 Torpedo Launcher II + Bomb Launcher I (Electron Bomb): the bomb cycle includes moduleReactivationDelay",
+  "shipTypeID": 12032,
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 2420,
+    "state": "ACTIVE",
+    "chargeTypeID": 267
+   },
+   {
+    "id": "h1",
+    "slotType": "HI",
+    "position": 1,
+    "typeID": 2420,
+    "state": "ACTIVE",
+    "chargeTypeID": 267
+   },
+   {
+    "id": "h2",
+    "slotType": "HI",
+    "position": 2,
+    "typeID": 2420,
+    "state": "ACTIVE",
+    "chargeTypeID": 267
+   },
+   {
+    "id": "h3",
+    "slotType": "HI",
+    "position": 3,
+    "typeID": 27914,
+    "state": "ACTIVE",
+    "chargeTypeID": 27920
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 22291,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l1",
+    "slotType": "LO",
+    "position": 1,
+    "typeID": 22291,
+    "state": "ACTIVE"
+   }
+  ]
+ },
+ {
+  "id": "dps-thanatos-fighters",
+  "note": "Thanatos, light attack (Firbolg II, AttackM + Missiles with their own duration), superiority (Gram II, Missiles only) and support (Siren II) squadrons",
+  "shipTypeID": 23911,
+  "modules": [
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 41415,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l1",
+    "slotType": "LO",
+    "position": 1,
+    "typeID": 41415,
+    "state": "ACTIVE"
+   }
+  ],
+  "fighters": [
+   {
+    "typeID": 40558,
+    "count": 6
+   },
+   {
+    "typeID": 40558,
+    "count": 6
+   },
+   {
+    "typeID": 40553,
+    "count": 12
+   },
+   {
+    "typeID": 40570,
+    "count": 3
+   }
+  ]
+ },
+ {
+  "id": "dps-thanatos-squadron-clamp",
+  "note": "Thanatos, Firbolg II asked at 9 and at 4: the squadron is clamped to fighterSquadronMaxSize (6) like pyfa's Fighter.amount",
+  "shipTypeID": 23911,
+  "modules": [],
+  "fighters": [
+   {
+    "typeID": 40558,
+    "count": 9
+   },
+   {
+    "typeID": 40558,
+    "count": 4
+   }
+  ]
+ },
+ {
+  "id": "dps-nyx-heavy",
+  "note": "Nyx, heavy squadrons: Malleus II (AttackM + 40 s Missiles), Shadow (AttackM, Kamikaze unimplemented), Ametat II (AttackM, LaunchBomb off)",
+  "shipTypeID": 23913,
+  "modules": [],
+  "fighters": [
+   {
+    "typeID": 40561,
+    "count": 6
+   },
+   {
+    "typeID": 2948,
+    "count": 6
+   },
+   {
+    "typeID": 40560,
+    "count": 6
+   }
+  ]
+ },
+ {
+  "id": "dps-ishtar-drone-stacks",
+  "note": "Ishtar, per-stack drone DPS: two Ogre II stacks, Hammerhead II, idle Hobgoblin II, 2 Drone Damage Amplifier II",
+  "shipTypeID": 12005,
+  "modules": [
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 4405,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l1",
+    "slotType": "LO",
+    "position": 1,
+    "typeID": 4405,
+    "state": "ACTIVE"
+   }
+  ],
+  "drones": [
+   {
+    "typeID": 2446,
+    "count": 2,
+    "active": 2
+   },
+   {
+    "typeID": 2446,
+    "count": 1,
+    "active": 1
+   },
+   {
+    "typeID": 2185,
+    "count": 2,
+    "active": 2
+   },
+   {
+    "typeID": 2456,
+    "count": 5,
+    "active": 0
+   }
+  ]
  }
 ]
