@@ -470,6 +470,7 @@ async function buildTypeIndex(): Promise<Map<number, { groupID: number; entry: a
                 mass: t.mass,
                 volume: t.volume,
                 capacity: t.capacity,
+                radius: t.radius,
                 portionSize: t.portionSize,
                 basePrice: t.basePrice,
                 // Dogma fields filled in pass 2.
