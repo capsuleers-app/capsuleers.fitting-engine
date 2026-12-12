@@ -539,6 +539,21 @@ export interface DerivedStats {
     mining: MiningStats
     /** Bombs needed to kill the fit per damage type, index = Covert Ops level 0..5 (pyfa "Bombing" view). */
     bombing: BombingStats
+    /** Command buffs applied to the fit (command fits, generic links, local bursts). */
+    commandBonuses: CommandBonus[]
+}
+
+/** A command buff applied to the fit (pyfa `Fit.commandBonuses` after addCommandBonus: one entry per
+ *  warfareBuffID, the larger |value| wins, the first inserted on ties). `sourceKind`: 'FIT' (a module of
+ *  `commandFits[sourceIndex]`, `sourceID` = its id in the booster fit), 'LINK' (`commandLinks[sourceIndex]`,
+ *  `sourceID` = linkType), 'LOCAL' (a burst of the fit, `sourceIndex` null, `sourceID` = module id). Order =
+ *  pyfa's insertion order (command fits, links, local bursts). */
+export interface CommandBonus {
+    warfareBuffID: number
+    value: number
+    sourceKind: 'FIT' | 'LINK' | 'LOCAL'
+    sourceIndex: number | null
+    sourceID: string
 }
 
 /** Yield and asteroid drain (yield + waste) in m³/s, pyfa Fit.calculatemining: modules (miners), drones
@@ -621,6 +636,16 @@ export interface FitWarning {
  * the fit's own ship as the target). Used for previewing PvP scenarios:
  * "what does my ship look like under ECM / web / damp?".
  */
+/** Generic command link (pyfa's "burst list", `eos/saveddata/commandLink.py`): a link type (key of pyfa's
+ *  COMMAND_LINK_DEFS, see `COMMAND_LINK_TYPES`), the booster hull bonus strength in %/level (0..5), the
+ *  mindlink and the switch. No booster fit: the values are pyfa's (max skills, T2 bursts). */
+export interface CommandLink {
+    linkType: string
+    strength: number
+    mindlink: boolean
+    active: boolean
+}
+
 export interface ProjectedSource {
     id: string
     typeID: number

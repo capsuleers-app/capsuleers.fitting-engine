@@ -93,6 +93,7 @@ import type {
     FittingDataset,
     ProjectedEffectReport,
     ProjectedSource,
+    CommandLink,
     SkillProfile,
     SlotType,
     TargetProfile,
@@ -142,6 +143,8 @@ export interface ComputeFitOptions {
      *  When set, the engine reads the beacon's attrs from the dataset and
      *  applies the corresponding system-wide debuff/buff. */
     systemEffectTypeID?: number | null
+    /** Generic command links (pyfa's "burst list"), applied after the command fits. */
+    commandLinks?: CommandLink[]
 }
 
 export function computeFit(
@@ -337,7 +340,7 @@ export function computeFit(
     // Command bursts BEFORE the propmods: pyfa applies command boosts at the
     // end of the 'normal' runTime, AB/MWD (6730/6731) are 'late' and read the
     // already-boosted speedFactor (Rapid Deployment).
-    applyLegacyCommandBursts(ctx)
+    const commandBonuses = applyLegacyCommandBursts(ctx, [], opts.commandLinks ?? [])
 
     // Legacy AB/MWD propulsion bonus — runs AFTER all skills/modules
     // because the formula uses the FULLY-MODIFIED module thrust + ship
@@ -521,6 +524,7 @@ export function computeFit(
         remoteReps: remoteRepsTotals(ctx, fit, spool),
         mining: miningTotals(ctx, fit),
         bombing: computeBombing(ctx.ship, dataset, opts.systemEffectTypeID ?? null),
+        commandBonuses,
     }
     // DPS per drone stack = its DRONE breakdown row (pyfa Drone.getDps, active drones).
     for (const b of derived.offense.breakdown) {
@@ -614,7 +618,7 @@ function deriveStats(
     damageProfile: DamageProfile | null,
     fit: Fit,
     projectionReports: ProjectedEffectReport[],
-): Omit<DerivedStats, 'remoteReps' | 'mining' | 'bombing'> {
+): Omit<DerivedStats, 'remoteReps' | 'mining' | 'bombing' | 'commandBonuses'> {
     const ship = ctx.ship
 
     const slotUsed: Record<SlotType, number> = { HI: 0, MED: 0, LO: 0, RIG: 0, SUBSYSTEM: 0, SERVICE: 0 }

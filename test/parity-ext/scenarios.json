@@ -1177,7 +1177,6 @@
     "state": "OFFLINE"
    }
   ],
-  "pending": "PR-3a commandLinks",
   "commandLinks": [
    {
     "linkType": "shield_all",
@@ -1776,5 +1775,160 @@
    }
   ],
   "drones": []
+ },
+ {
+  "id": "cmd-link-all-stiletto",
+  "note": "Stiletto (MWD, scram, web) with the generic 'all' link at strength 0, no mindlink",
+  "shipTypeID": 11198,
+  "modules": [
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 440,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "m1",
+    "slotType": "MED",
+    "position": 1,
+    "typeID": 448,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "m2",
+    "slotType": "MED",
+    "position": 2,
+    "typeID": 527,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 2048,
+    "state": "ACTIVE"
+   }
+  ],
+  "commandLinks": [
+   {
+    "linkType": "all",
+    "strength": 0,
+    "mindlink": false,
+    "active": true
+   }
+  ]
+ },
+ {
+  "id": "cmd-link-mining-covetor",
+  "note": "Covetor (2 Strip Miner I, 2 MLU II) with All Mining Links at strength 5 + mindlink",
+  "shipTypeID": 17476,
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 17482,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "h1",
+    "slotType": "HI",
+    "position": 1,
+    "typeID": 17482,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 28576,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l1",
+    "slotType": "LO",
+    "position": 1,
+    "typeID": 28576,
+    "state": "ACTIVE"
+   }
+  ],
+  "commandLinks": [
+   {
+    "linkType": "mining_all",
+    "strength": 5,
+    "mindlink": true,
+    "active": true
+   }
+  ]
+ },
+ {
+  "id": "cmd-link-overlap-claymore",
+  "note": "Claymore with a local Shield Harmonizing burst + weaker/stronger shield links, an inactive armor link and Evasive Maneuvers",
+  "shipTypeID": 22468,
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 43555,
+    "state": "ACTIVE",
+    "chargeTypeID": 42695
+   },
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 10850,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "m1",
+    "slotType": "MED",
+    "position": 1,
+    "typeID": 3841,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "m2",
+    "slotType": "MED",
+    "position": 2,
+    "typeID": 2281,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 2048,
+    "state": "ACTIVE"
+   }
+  ],
+  "commandLinks": [
+   {
+    "linkType": "shield_harmonizing",
+    "strength": 2,
+    "mindlink": false,
+    "active": true
+   },
+   {
+    "linkType": "armor_all",
+    "strength": 5,
+    "mindlink": true,
+    "active": false
+   },
+   {
+    "linkType": "shield_all",
+    "strength": 5,
+    "mindlink": true,
+    "active": true
+   },
+   {
+    "linkType": "skirmish_evasive",
+    "strength": 3,
+    "mindlink": false,
+    "active": true
+   }
+  ]
  }
 ]

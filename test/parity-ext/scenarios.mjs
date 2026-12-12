@@ -21,7 +21,7 @@ import { oursToSchema, flatten, diffStats } from '../diff/stat-schema.mjs'
 
 export const SCENARIOS = 'test/parity-ext/scenarios.json'
 export const EXT_FIXTURES = 'test/parity-ext/fixtures-ext.json'
-// Passed to the oracle verbatim (systemEffectTypeID and spoolPercent also to our engine, via computeOurs).
+// Passed to the oracle verbatim (systemEffectTypeID, spoolPercent and commandLinks also to our engine, via computeOurs).
 const ORACLE_KEYS = ['systemEffectTypeID', 'factorReload', 'commandLinks', 'commandFits', 'projectedFits', 'spoolPercent']
 
 export function loadScenarios(root) {
@@ -49,6 +49,8 @@ export function scenarioSpec(sc) {
         boosters: (sc.boosters ?? []).map(b => ({ typeID: b.typeID, activeSideEffects: b.sideEffects ?? [] })),
         systemEffectTypeID: sc.systemEffectTypeID,
         spoolPercent: sc.spoolPercent,
+        commandLinks: (sc.commandLinks ?? []).map(l => ({ linkType: l.linkType, strength: l.strength ?? 0,
+            mindlink: l.mindlink ?? false, active: l.active ?? true })),
         commandFits: sc.commandFits, projectedFits: sc.projectedFits,
         oracleExtra,
     }
@@ -57,7 +59,8 @@ export function scenarioSpec(sc) {
 /** The engine side of every comparison (harness and ext suite): All-V, Uniform, the spec's options. */
 export function computeOurs(computeFit, dataset, ourFit, spec, skillProfile, damageProfile) {
     const c = computeFit(ourFit, dataset, { skillProfile, damageProfile, systemEffectTypeID: spec.systemEffectTypeID ?? null,
-        ...(spec.spoolPercent !== undefined ? { spoolPercent: spec.spoolPercent } : {}) })
+        ...(spec.spoolPercent !== undefined ? { spoolPercent: spec.spoolPercent } : {}),
+        ...(spec.commandLinks?.length ? { commandLinks: spec.commandLinks } : {}) })
     return flatten(oursToSchema(c))
 }
 

@@ -31,6 +31,8 @@ import type { ItemState } from './itemState'
 import type { FitContext } from './fitContext'
 import { itemRequiresSkill } from './fitContext'
 import type {
+    CommandBonus,
+    CommandLink,
     FittingDataset,
     ModifierAffliction,
     ModifierOperation,
@@ -2668,19 +2670,38 @@ const OPERATION_BY_DBUFF_NAME: Record<string, ModifierOperation> = {
     PostAssignment: 'PostAssign',
 }
 
-/**
- * Active Command Bursts loaded with a buff charge, applied to the fit that
- * carries them too (as in game). Port of pyfa `Fit.addCommandBonus` +
- * `__runCommandBoosts`: ONE entry per warfareBuffID across the whole fit,
- * replaced only by a strictly larger |value| (first wins ties), so two bursts
- * with the same charge don't add up. Must run BEFORE applyLegacyPropMods:
- * pyfa applies command boosts at the end of the 'normal' runTime and the
- * AB/MWD effects (6730/6731) are runTime 'late', so Rapid Deployment
- * (speedFactor) feeds max velocity.
- */
-export function applyLegacyCommandBursts(ctx: FitContext): void {
-    const bonuses = new Map<number, { value: number; mod: ItemState }>()
-    for (const mod of ctx.modules) {
+/** One entry of pyfa's `Fit.commandBonuses`: buff value and who carries it
+ *  (provenance for `derived.commandBonuses` and the affliction's source). */
+interface CommandBonusEntry {
+    value: number
+    kind: CommandBonus['sourceKind']
+    index: number // into commandLinks / commandFits; -1 for LOCAL
+    sourceID: string
+    affKind: ModifierAffliction['sourceKind']
+    affID: string
+}
+
+/** `Fit.addCommandBonus`: ONE entry per warfareBuffID, replaced only by a
+ *  strictly larger |value| (the first inserted wins ties). */
+function addCommandBonus(bonuses: Map<number, CommandBonusEntry>, buffID: number, b: CommandBonusEntry): void {
+    const prev = bonuses.get(buffID)
+    if (!prev || Math.abs(prev.value) < Math.abs(b.value)) bonuses.set(buffID, b)
+}
+
+/** An ACTIVE, loaded command burst: the module and one (warfareBuffID,
+ *  value), read like pyfa effects 6732-6736 (ID from the charge, value from
+ *  the module). */
+export interface BurstSource {
+    mod: ItemState
+    buffID: number
+    value: number
+}
+
+/** The buffs of the active, loaded command bursts of a module list, in
+ *  module order then warfareBuffN order (pyfa's addCommandBonus order). */
+export function collectBursts(modules: readonly ItemState[]): BurstSource[] {
+    const out: BurstSource[] = []
+    for (const mod of modules) {
         if (mod.state !== 'ACTIVE' && mod.state !== 'OVERLOAD') continue
         let isBurst = false
         for (const eid of COMMAND_BURST_EFFECT_IDS) {
@@ -2697,17 +2718,131 @@ export function applyLegacyCommandBursts(ctx: FitContext): void {
             if (buffID === 0) continue
             const value = mod.getFinal(valueAttr, 0)
             if (value === 0) continue
-            const prev = bonuses.get(buffID)
-            if (!prev || Math.abs(prev.value) < Math.abs(value)) bonuses.set(buffID, { value, mod })
+            out.push({ mod, buffID, value })
         }
     }
-    for (const [buffID, b] of bonuses) applyCommandBuff(buffID, b.value, b.mod, ctx)
+    return out
+}
+
+/** The bursts of a command fit (commandFits[index]) already computed with its own skills. */
+export interface CommandFitBursts {
+    index: number
+    bursts: BurstSource[]
+}
+
+/**
+ * Command buffs on the fit, port of pyfa `Fit.addCommandBonus` +
+ * `__applyCommandLinks` + `__runCommandBoosts`. Insertion order as pyfa:
+ * (1) the active command fits (computed first, CalcType.COMMAND), (2) the
+ * active generic links, (3) the local bursts (active Command Bursts loaded
+ * with a buff charge, applied to the fit that carries them too, as in game).
+ * Two bursts with the same charge don't add up. Must run BEFORE
+ * applyLegacyPropMods: pyfa applies command boosts at the end of the 'normal'
+ * runTime and the AB/MWD effects (6730/6731) are runTime 'late', so Rapid
+ * Deployment (speedFactor) feeds max velocity. Returns the applied buffs
+ * (`derived.commandBonuses`).
+ */
+export function applyLegacyCommandBursts(
+    ctx: FitContext,
+    fits: readonly CommandFitBursts[] = [],
+    links: readonly CommandLink[] = [],
+): CommandBonus[] {
+    const bonuses = new Map<number, CommandBonusEntry>()
+    for (const f of fits) {
+        for (const b of f.bursts) {
+            addCommandBonus(bonuses, b.buffID, {
+                value: b.value, kind: 'FIT', index: f.index, sourceID: b.mod.id,
+                affKind: 'fleet', affID: `fit:${f.index}:${b.mod.id}`,
+            })
+        }
+    }
+    links.forEach((link, i) => {
+        if (!link.active) return
+        const def = COMMAND_LINK_DEFS.get(link.linkType)
+        if (!def) return // pyfa: "Unknown command link type", no buff
+        const multiplier = commandLinkMultiplier(link.strength, link.mindlink)
+        for (const buffID of def) {
+            const base = WARFARE_LINK_BASE_VALUES.get(buffID)
+            if (base === undefined) continue
+            addCommandBonus(bonuses, buffID, {
+                value: base * multiplier, kind: 'LINK', index: i, sourceID: link.linkType,
+                affKind: 'fleet', affID: `link:${i}`,
+            })
+        }
+    })
+    for (const b of collectBursts(ctx.modules)) {
+        addCommandBonus(bonuses, b.buffID, {
+            value: b.value, kind: 'LOCAL', index: -1, sourceID: b.mod.id, affKind: 'module', affID: b.mod.id,
+        })
+    }
+    const applied: CommandBonus[] = []
+    for (const [buffID, b] of bonuses) {
+        applyCommandBuff(buffID, b.value, b.affKind, b.affID, ctx)
+        applied.push({
+            warfareBuffID: buffID, value: b.value, sourceKind: b.kind,
+            sourceIndex: b.index >= 0 ? b.index : null, sourceID: b.sourceID,
+        })
+    }
+    return applied
+}
+
+// Generic command links: port of pyfa `eos/saveddata/commandLink.py`
+// (COMMAND_LINK_DEFS, WARFARE_LINK_BASE_VALUES, getLinkMultiplier). Twin of
+// commandLinkDefs in Go. "all" = sorted union of the "<category>_all" buffs.
+const COMMAND_LINK_DEFS: ReadonlyMap<string, readonly number[]> = new Map<string, readonly number[]>([
+    ['shield_all', [10, 11, 12]],
+    ['shield_harmonizing', [10]],
+    ['shield_active', [11]],
+    ['shield_extension', [12]],
+    ['armor_all', [13, 14, 15]],
+    ['armor_energizing', [13]],
+    ['armor_rapid', [14]],
+    ['armor_reinforcement', [15]],
+    ['skirmish_all', [20, 60, 21, 22]],
+    ['skirmish_evasive', [20, 60]],
+    ['skirmish_interdiction', [21]],
+    ['skirmish_rapid', [22]],
+    ['information_all', [16, 26, 17, 18, 19]],
+    ['info_sensor', [16, 26]],
+    ['info_superiority', [17]],
+    ['info_hardening', [18, 19]],
+    ['expedition_all', [2464, 2465, 2466, 2468, 2481]],
+    ['expedition_pinpointing', [2466, 2481]],
+    ['expedition_reach', [2465]],
+    ['expedition_strength', [2464, 2468]],
+    ['mining_all', [23, 24, 25]],
+    ['mining_field', [23]],
+    ['mining_optimization', [24]],
+    ['mining_preservation', [25]],
+    ['all', [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 60, 2464, 2465, 2466, 2468, 2481]],
+])
+
+/** buffID → base value (pyfa: the live command burst charges' warfareBuffXMultiplier). */
+const WARFARE_LINK_BASE_VALUES: ReadonlyMap<number, number> = new Map([
+    [10, -8.0], [11, -8.0], [12, 8.0],
+    [13, -8.0], [14, -8.0], [15, 8.0],
+    [20, -6.0], [60, -6.0], [21, 12.0], [22, 12.0],
+    [16, 9.0], [26, 18.0], [17, 9.0], [18, 18.0], [19, -9.0],
+    [2464, 8.0], [2465, 20.0], [2466, -8.0], [2468, 8.0], [2481, -8.0],
+    [23, 40.0], [24, -15.0], [25, -15.0],
+])
+
+/** The accepted `linkType` keys, in pyfa's order. */
+export const COMMAND_LINK_TYPES: readonly string[] = [...COMMAND_LINK_DEFS.keys()]
+
+/** pyfa getLinkMultiplier: max skills (×1.5) × T2 burst (×1.25) × hull bonus
+ *  (strength %/level at level V) × mindlink (×1.25), same multiplication order. */
+export function commandLinkMultiplier(strength: number, mindlink: boolean): number {
+    const shipMultiplier = 1.0 + (strength / 100.0) * 5
+    const mindlinkMultiplier = mindlink ? 1.25 : 1.0
+    return 1.5 * 1.25 * shipMultiplier * mindlinkMultiplier
 }
 
 function applyCommandBuff(
     buffID: number,
     value: number,
-    sourceMod: ItemState,
+    affKind: ModifierAffliction['sourceKind'],
+    affID: string,
     ctx: FitContext,
 ): void {
     const dbuff = ctx.dataset.dbuffCollections.get(buffID)
@@ -2762,8 +2897,8 @@ function applyCommandBuff(
     // PostPercent modifiers, drastically over-tanking the resists
     // (Legion fixture: 2-3 pp overshoot per damage type).
     const affliction = (operation: ModifierOperation, attrID: number) => ({
-        sourceKind: 'module' as const,
-        sourceID: sourceMod.id,
+        sourceKind: affKind,
+        sourceID: affID,
         operation,
         value: scaledValue,
         stackingGroup: `default:${attrID}`,
