@@ -21,7 +21,7 @@ import { oursToSchema, flatten, diffStats } from '../diff/stat-schema.mjs'
 
 export const SCENARIOS = 'test/parity-ext/scenarios.json'
 export const EXT_FIXTURES = 'test/parity-ext/fixtures-ext.json'
-// Passed to the oracle verbatim (systemEffectTypeID, spoolPercent and commandLinks also to our engine, via computeOurs).
+// Passed to the oracle verbatim (systemEffectTypeID, spoolPercent, commandLinks and commandFits also to our engine, via computeOurs).
 const ORACLE_KEYS = ['systemEffectTypeID', 'factorReload', 'commandLinks', 'commandFits', 'projectedFits', 'spoolPercent']
 
 export function loadScenarios(root) {
@@ -39,6 +39,16 @@ export function loadScenarios(root) {
  * engines; the ORACLE_KEYS go to the oracle verbatim (oracleExtra); the nested fits and the beacon
  * join the attribute-drift check (attr-drift.mjs specTypes reads them off the spec).
  */
+/** A nested fit-spec (commandFits/projectedFits entry) in run-diff's spec shape, for our engine. */
+function nestedFitSpec(f) {
+    return {
+        shipTypeID: f.shipTypeID, fitType: '', modeTypeID: f.modeTypeID,
+        modules: f.modules ?? [], drones: f.drones ?? [], fighters: f.fighters ?? [],
+        subsystems: f.subsystems ?? [], implants: f.implants ?? [],
+        boosters: (f.boosters ?? []).map(b => ({ typeID: b.typeID, activeSideEffects: b.sideEffects ?? [] })),
+    }
+}
+
 export function scenarioSpec(sc) {
     const oracleExtra = {}
     for (const k of ORACLE_KEYS) if (k in sc) oracleExtra[k] = sc[k]
@@ -60,7 +70,10 @@ export function scenarioSpec(sc) {
 export function computeOurs(computeFit, dataset, ourFit, spec, skillProfile, damageProfile) {
     const c = computeFit(ourFit, dataset, { skillProfile, damageProfile, systemEffectTypeID: spec.systemEffectTypeID ?? null,
         ...(spec.spoolPercent !== undefined ? { spoolPercent: spec.spoolPercent } : {}),
-        ...(spec.commandLinks?.length ? { commandLinks: spec.commandLinks } : {}) })
+        ...(spec.commandLinks?.length ? { commandLinks: spec.commandLinks } : {}),
+        // skillProfile absent: the engine's default for nested fits (All V, like the oracle).
+        ...(spec.commandFits?.length ? { commandFits: spec.commandFits.map(c => ({
+            fit: scenarioToOurFit(nestedFitSpec(c.fit)), active: c.active ?? true })) } : {}) })
     return flatten(oursToSchema(c))
 }
 

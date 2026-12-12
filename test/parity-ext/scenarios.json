@@ -1032,7 +1032,6 @@
     "state": "ACTIVE"
    }
   ],
-  "pending": "PR-3b commandFits",
   "commandFits": [
    {
     "fit": {
@@ -1927,6 +1926,287 @@
     "linkType": "skirmish_evasive",
     "strength": 3,
     "mindlink": false,
+    "active": true
+   }
+  ]
+ },
+ {
+  "id": "cmd-fit-three-boosters-rifter",
+  "note": "Rifter boosted by two Claymores (the second with a Shield Command Mindlink: its harmonizing wins) and an inactive Damnation",
+  "shipTypeID": 587,
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 2889,
+    "state": "ACTIVE",
+    "chargeTypeID": 21898
+   },
+   {
+    "id": "h1",
+    "slotType": "HI",
+    "position": 1,
+    "typeID": 2889,
+    "state": "ACTIVE",
+    "chargeTypeID": 21898
+   },
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 438,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 2048,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l1",
+    "slotType": "LO",
+    "position": 1,
+    "typeID": 1183,
+    "state": "ACTIVE"
+   }
+  ],
+  "commandFits": [
+   {
+    "fit": {
+     "shipTypeID": 22468,
+     "modules": [
+      {
+       "id": "h0",
+       "slotType": "HI",
+       "position": 0,
+       "typeID": 43556,
+       "state": "ACTIVE",
+       "chargeTypeID": 42840
+      },
+      {
+       "id": "h1",
+       "slotType": "HI",
+       "position": 1,
+       "typeID": 43555,
+       "state": "ACTIVE",
+       "chargeTypeID": 42695
+      }
+     ]
+    },
+    "active": true
+   },
+   {
+    "fit": {
+     "shipTypeID": 22468,
+     "modules": [
+      {
+       "id": "h0",
+       "slotType": "HI",
+       "position": 0,
+       "typeID": 43555,
+       "state": "ACTIVE",
+       "chargeTypeID": 42695
+      },
+      {
+       "id": "h1",
+       "slotType": "HI",
+       "position": 1,
+       "typeID": 43556,
+       "state": "ACTIVE",
+       "chargeTypeID": 42838
+      }
+     ],
+     "implants": [
+      {
+       "typeID": 21888
+      }
+     ]
+    },
+    "active": true
+   },
+   {
+    "fit": {
+     "shipTypeID": 22474,
+     "modules": [
+      {
+       "id": "h0",
+       "slotType": "HI",
+       "position": 0,
+       "typeID": 43552,
+       "state": "ACTIVE",
+       "chargeTypeID": 42832
+      },
+      {
+       "id": "h1",
+       "slotType": "HI",
+       "position": 1,
+       "typeID": 43552,
+       "state": "ACTIVE",
+       "chargeTypeID": 42833
+      }
+     ]
+    },
+    "active": false
+   }
+  ]
+ },
+ {
+  "id": "cmd-fit-and-links-drake",
+  "note": "Drake with a Claymore booster plus a weaker shield link and Sensor Optimization links",
+  "shipTypeID": 24698,
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 2410,
+    "state": "ACTIVE",
+    "chargeTypeID": 209
+   },
+   {
+    "id": "h1",
+    "slotType": "HI",
+    "position": 1,
+    "typeID": 2410,
+    "state": "ACTIVE",
+    "chargeTypeID": 209
+   },
+   {
+    "id": "h2",
+    "slotType": "HI",
+    "position": 2,
+    "typeID": 2410,
+    "state": "ACTIVE",
+    "chargeTypeID": 209
+   },
+   {
+    "id": "h3",
+    "slotType": "HI",
+    "position": 3,
+    "typeID": 2410,
+    "state": "ACTIVE",
+    "chargeTypeID": 209
+   },
+   {
+    "id": "h4",
+    "slotType": "HI",
+    "position": 4,
+    "typeID": 2410,
+    "state": "ACTIVE",
+    "chargeTypeID": 209
+   },
+   {
+    "id": "h5",
+    "slotType": "HI",
+    "position": 5,
+    "typeID": 2410,
+    "state": "ACTIVE",
+    "chargeTypeID": 209
+   },
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 12058,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "m1",
+    "slotType": "MED",
+    "position": 1,
+    "typeID": 3841,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "m2",
+    "slotType": "MED",
+    "position": 2,
+    "typeID": 3841,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "m3",
+    "slotType": "MED",
+    "position": 3,
+    "typeID": 2281,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "m4",
+    "slotType": "MED",
+    "position": 4,
+    "typeID": 2301,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 22291,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l1",
+    "slotType": "LO",
+    "position": 1,
+    "typeID": 22291,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l2",
+    "slotType": "LO",
+    "position": 2,
+    "typeID": 2048,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l3",
+    "slotType": "LO",
+    "position": 3,
+    "typeID": 2048,
+    "state": "OFFLINE"
+   }
+  ],
+  "commandFits": [
+   {
+    "fit": {
+     "shipTypeID": 22468,
+     "modules": [
+      {
+       "id": "h0",
+       "slotType": "HI",
+       "position": 0,
+       "typeID": 43555,
+       "state": "ACTIVE",
+       "chargeTypeID": 42695
+      },
+      {
+       "id": "h1",
+       "slotType": "HI",
+       "position": 1,
+       "typeID": 43555,
+       "state": "ACTIVE",
+       "chargeTypeID": 42694
+      }
+     ]
+    },
+    "active": true
+   }
+  ],
+  "commandLinks": [
+   {
+    "linkType": "shield_harmonizing",
+    "strength": 0,
+    "mindlink": false,
+    "active": true
+   },
+   {
+    "linkType": "info_sensor",
+    "strength": 5,
+    "mindlink": true,
     "active": true
    }
   ]

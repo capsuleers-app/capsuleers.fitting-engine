@@ -646,6 +646,15 @@ export interface CommandLink {
     active: boolean
 }
 
+/** A whole fit that gives its command bursts to the main fit (pyfa commandFits, CalcType.COMMAND). The
+ *  booster is computed with ITS OWN skills (`skillProfile` absent = All V) and without its own command/
+ *  projected fits, links, beacon or spool: one nesting level, like pyfa. */
+export interface CommandFit {
+    fit: Fit
+    skillProfile?: SkillProfile
+    active: boolean
+}
+
 export interface ProjectedSource {
     id: string
     typeID: number

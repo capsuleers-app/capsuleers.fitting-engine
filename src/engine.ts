@@ -53,6 +53,8 @@ import {
     applyLegacyCapBoosterInjection,
     applyLegacyCapitalEhe,
     applyLegacyCommandBursts,
+    collectBursts,
+    type CommandFitBursts,
     applyLegacyDoomsdaySelfEffects,
     applyLegacyEntosisLink,
     applyLegacyFighterAbilities,
@@ -93,6 +95,8 @@ import type {
     FittingDataset,
     ProjectedEffectReport,
     ProjectedSource,
+    CommandBonus,
+    CommandFit,
     CommandLink,
     SkillProfile,
     SlotType,
@@ -145,6 +149,34 @@ export interface ComputeFitOptions {
     systemEffectTypeID?: number | null
     /** Generic command links (pyfa's "burst list"), applied after the command fits. */
     commandLinks?: CommandLink[]
+    /** Whole command fits (computed first, their bursts enter before the links). */
+    commandFits?: CommandFit[]
+}
+
+/** The fit after every modifier (Go: engine.FitState). */
+interface FitState {
+    ctx: FitContext
+    ship: ItemState
+    modules: ItemState[]
+    drones: ItemState[]
+    fighters: ItemState[]
+    projectionReports: ProjectedEffectReport[]
+    commandBonuses: CommandBonus[]
+}
+
+/** Every skill of the dataset at V (the default character of a nested fit, like the oracle). */
+function allVSkillProfile(dataset: FittingDataset): SkillProfile {
+    const skills: Record<number, 0 | 1 | 2 | 3 | 4 | 5> = {}
+    const bucket = dataset.typesByBucket.skills
+    if (bucket) for (const id of bucket.keys()) skills[id] = 5
+    return { name: 'All V', isDefault: true, source: 'preset', skills }
+}
+
+/** A nested fit (command or projected) computed alone: its own skills (default All V), none of the
+ *  parent's other options, no further nesting (pyfa does not follow the command/projected fits of a fit
+ *  calculated in CalcType.COMMAND/PROJECTED). */
+function nestedState(fit: Fit, skillProfile: SkillProfile | undefined, dataset: FittingDataset): FitState {
+    return applyModifiers(fit, dataset, { skillProfile: skillProfile ?? allVSkillProfile(dataset) })
 }
 
 export function computeFit(
@@ -152,10 +184,95 @@ export function computeFit(
     dataset: FittingDataset,
     opts: ComputeFitOptions,
 ): ComputedFit {
+    const { ctx, ship, modules, drones, fighters, projectionReports, commandBonuses } = applyModifiers(fit, dataset, opts)
+    // ---------- Phase 4: derive stats ----------
+    // Snapshots first (ship, modules, drones, fighters), then the derived stats.
+    const computedShip = snapshotMap(ship)
+    const spool = opts.spoolPercent ?? 1
+    const computedModules: ComputedFit['modules'] = new Map(modules.map(m => {
+        const mining = moduleMining(m, dataset)
+        return [m.id, {
+        fitModuleID: m.id,
+        typeID: m.typeID,
+        slotType: (m.slotType() ?? 'LO') as SlotType,
+        state: m.state,
+        attributes: snapshotMap(m),
+        effectiveCpu: m.getFinal(ATTR.CPU_USED, 0),
+        effectivePower: m.getFinal(ATTR.POWER_USED, 0),
+        remoteReps: moduleRemoteReps(m, dataset, spool),
+        miningYield: mining.yield,
+        miningDrain: mining.drain,
+    }]
+    }))
+    const computedDrones: ComputedFit['drones'] = new Map(drones.map(d => [d.id, {
+        fitDroneID: d.id,
+        typeID: d.typeID,
+        attributes: snapshotMap(d),
+        dps: 0,
+        remoteReps: droneRemoteReps(d, dataset, droneCountActive(fit, d.id)),
+    }]))
+    const computedFighters: ComputedFit['fighters'] = new Map(fighters.map(f => [f.id, {
+        fitFighterID: f.id,
+        typeID: f.typeID,
+        attributes: snapshotMap(f),
+        abilities: [] as Array<{ effectID: number; enabled: boolean; dps: number }>,
+    }]))
+    const derived: DerivedStats = {
+        ...deriveStats(ctx, dataset, opts.damageProfile ?? null, fit, projectionReports),
+        remoteReps: remoteRepsTotals(ctx, fit, spool),
+        mining: miningTotals(ctx, fit),
+        bombing: computeBombing(ctx.ship, dataset, opts.systemEffectTypeID ?? null),
+        commandBonuses,
+    }
+    // DPS per drone stack = its DRONE breakdown row (pyfa Drone.getDps, active drones).
+    for (const b of derived.offense.breakdown) {
+        const dr = computedDrones.get(b.sourceID)
+        if (b.kind === 'DRONE' && dr && dr.typeID === b.typeID) dr.dps = b.dps
+    }
+    // Abilities per squadron (pyfa Fighter.getDpsPerEffect): default state and squadron DPS.
+    for (const ff of fit.fighters ?? []) {
+        const fc = computedFighters.get(ff.id)
+        if (!fc) continue
+        const f = fighters.find(x => x.id === ff.id)
+        if (!f) continue
+        for (const a of fighterAbilities(f, ff.count)) {
+            fc.abilities.push({ effectID: a.effectID, enabled: a.enabled, dps: a.dps })
+        }
+    }
+    return {
+        fit,
+        ship: computedShip,
+        modules: computedModules,
+        drones: computedDrones,
+        fighters: computedFighters,
+        derived,
+    }
+}
+
+/** First half of computeFit: builds the items and applies every modifier, up to the projection reports. */
+function applyModifiers(
+    fit: Fit,
+    dataset: FittingDataset,
+    opts: ComputeFitOptions,
+): FitState {
     // ---------- Phase 1: build ItemState graph ----------
     const shipType = dataset.getType(fit.shipTypeID)
     if (!shipType) {
         throw new Error(`computeFit: unknown ship typeID ${fit.shipTypeID}`)
+    }
+
+    // Command fits: pyfa calculates them BEFORE the fit (CalcType.COMMAND), each alone; their active,
+    // loaded bursts enter commandBonuses in list order.
+    const commandFitBursts: CommandFitBursts[] = []
+    for (const [i, cf] of (opts.commandFits ?? []).entries()) {
+        if (!cf.active) continue
+        let bst: FitState
+        try {
+            bst = nestedState(cf.fit, cf.skillProfile, dataset)
+        } catch (e) {
+            throw new Error(`commandFits[${i}]: ${(e as Error).message}`)
+        }
+        commandFitBursts.push({ index: i, bursts: collectBursts(bst.ctx.modules) })
     }
     const ship = makeShipState(shipType)
     const character = makeCharacterState(SYNTHETIC_CHARACTER_TYPE as any)
@@ -340,7 +457,7 @@ export function computeFit(
     // Command bursts BEFORE the propmods: pyfa applies command boosts at the
     // end of the 'normal' runTime, AB/MWD (6730/6731) are 'late' and read the
     // already-boosted speedFactor (Rapid Deployment).
-    const commandBonuses = applyLegacyCommandBursts(ctx, [], opts.commandLinks ?? [])
+    const commandBonuses = applyLegacyCommandBursts(ctx, commandFitBursts, opts.commandLinks ?? [])
 
     // Legacy AB/MWD propulsion bonus — runs AFTER all skills/modules
     // because the formula uses the FULLY-MODIFIED module thrust + ship
@@ -487,68 +604,7 @@ export function computeFit(
         ctx.target = previousTarget
     }
 
-    // ---------- Phase 4: derive stats ----------
-    // Snapshots first (ship, modules, drones, fighters), then the derived stats.
-    const computedShip = snapshotMap(ship)
-    const spool = opts.spoolPercent ?? 1
-    const computedModules: ComputedFit['modules'] = new Map(modules.map(m => {
-        const mining = moduleMining(m, dataset)
-        return [m.id, {
-        fitModuleID: m.id,
-        typeID: m.typeID,
-        slotType: (m.slotType() ?? 'LO') as SlotType,
-        state: m.state,
-        attributes: snapshotMap(m),
-        effectiveCpu: m.getFinal(ATTR.CPU_USED, 0),
-        effectivePower: m.getFinal(ATTR.POWER_USED, 0),
-        remoteReps: moduleRemoteReps(m, dataset, spool),
-        miningYield: mining.yield,
-        miningDrain: mining.drain,
-    }]
-    }))
-    const computedDrones: ComputedFit['drones'] = new Map(drones.map(d => [d.id, {
-        fitDroneID: d.id,
-        typeID: d.typeID,
-        attributes: snapshotMap(d),
-        dps: 0,
-        remoteReps: droneRemoteReps(d, dataset, droneCountActive(fit, d.id)),
-    }]))
-    const computedFighters: ComputedFit['fighters'] = new Map(fighters.map(f => [f.id, {
-        fitFighterID: f.id,
-        typeID: f.typeID,
-        attributes: snapshotMap(f),
-        abilities: [] as Array<{ effectID: number; enabled: boolean; dps: number }>,
-    }]))
-    const derived: DerivedStats = {
-        ...deriveStats(ctx, dataset, opts.damageProfile ?? null, fit, projectionReports),
-        remoteReps: remoteRepsTotals(ctx, fit, spool),
-        mining: miningTotals(ctx, fit),
-        bombing: computeBombing(ctx.ship, dataset, opts.systemEffectTypeID ?? null),
-        commandBonuses,
-    }
-    // DPS per drone stack = its DRONE breakdown row (pyfa Drone.getDps, active drones).
-    for (const b of derived.offense.breakdown) {
-        const dr = computedDrones.get(b.sourceID)
-        if (b.kind === 'DRONE' && dr && dr.typeID === b.typeID) dr.dps = b.dps
-    }
-    // Abilities per squadron (pyfa Fighter.getDpsPerEffect): default state and squadron DPS.
-    for (const ff of fit.fighters ?? []) {
-        const fc = computedFighters.get(ff.id)
-        if (!fc) continue
-        const f = fighters.find(x => x.id === ff.id)
-        if (!f) continue
-        for (const a of fighterAbilities(f, ff.count)) {
-            fc.abilities.push({ effectID: a.effectID, enabled: a.enabled, dps: a.dps })
-        }
-    }
-    return {
-        fit,
-        ship: computedShip,
-        modules: computedModules,
-        drones: computedDrones,
-        fighters: computedFighters,
-        derived,
-    }
+    return { ctx, ship, modules, drones, fighters, projectionReports, commandBonuses }
 }
 
 function snapshotMap(item: ReturnType<typeof makeShipState>): Map<number, ComputedAttribute> {
