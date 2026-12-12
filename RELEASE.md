@@ -31,10 +31,11 @@ After this, `npm view eve-fit-engine version` → `0.1.0`.
 
 ## 2. Enable auto-publish CI (one-time)
 
-1. Create an npm **automation token**: npmjs.com → Access Tokens → Generate → *Automation*.
-2. Add it as a GitHub Actions secret on this repo:
-   - GitHub → repo **Settings → Secrets and variables → Actions → New repository secret**
-   - Name: `NPM_TOKEN`, Value: the token.
+1. npm uses **trusted publishing** (OIDC), no token: on npmjs.com → package **Settings → Trusted Publisher**,
+   add GitHub Actions `capsuleers-app/capsuleers.fitting-engine` for **both** `release.yml` and
+   `sde-refresh.yml`, environment `prod`, "Allow npm publish" ticked. (Bypass-2FA tokens are being
+   restricted by npm: an `NPM_TOKEN` started returning `E404` on publish in Dec 2026.)
+2. Both workflows declare `id-token: write` and upgrade npm to >= 11.5.1 before `npm publish`.
 3. (Optional) Trigger `sde-refresh.yml` once via **Actions → sde-refresh → Run workflow**
    to validate the pipeline (on unchanged data it will say "up to date" and not publish).
 

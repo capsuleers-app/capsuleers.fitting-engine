@@ -13,6 +13,7 @@ on:
 permissions:
   contents: write
   issues: write
+  id-token: write   # npm trusted publishing (OIDC): no NPM_TOKEN
 
 concurrency:
   group: release   # shared with release.yml: never two publishes at once
@@ -21,11 +22,8 @@ concurrency:
 jobs:
   refresh:
     runs-on: ubuntu-latest
-    # NPM_TOKEN is configured as a `prod` Environment secret — the job must
-    # declare the environment to access it. NOTE: if the `prod` environment has
-    # a required-reviewers protection rule, every run pauses for manual approval
-    # (even no-change days). For fully hands-off auto-publish, leave `prod`
-    # without protection rules, or move NPM_TOKEN to a repository secret.
+    # npm's trusted publisher for this package is bound to sde-refresh.yml + the `prod` environment
+    # (OIDC, no token): the job must declare it.
     environment: prod
     steps:
       - name: Create GitHub App token
@@ -44,6 +42,8 @@ jobs:
         with:
           node-version: 20
           registry-url: https://registry.npmjs.org
+      - name: npm with trusted publishing (>= 11.5.1)
+        run: npm install -g npm@^11.5.1
       - run: npm ci
 
       - name: Rebuild dataset from latest CCP SDE
@@ -76,8 +76,6 @@ jobs:
 
       - name: Bump, commit & publish (green)
         if: steps.chg.outputs.changed == 'true' && steps.gate.outputs.ok == '0'
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           git config user.name  "capsuleers-bot"
           git config user.email "bot@capsuleers.app"
