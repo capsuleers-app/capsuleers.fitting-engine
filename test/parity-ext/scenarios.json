@@ -3602,5 +3602,48 @@
     "active": true
    }
   ]
+ },
+ {
+  "id": "prj-scram-mwd-stiletto",
+  "note": "Stiletto with its MWD on, a single projected Warp Scrambler II at 5 km: like pyfa the MWD keeps its speed and signature (the scram only blocks activation in the GUI)",
+  "shipTypeID": 11198,
+  "modules": [
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 440,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "m1",
+    "slotType": "MED",
+    "position": 1,
+    "typeID": 448,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 2048,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 2404,
+    "state": "ACTIVE",
+    "chargeTypeID": 210
+   }
+  ],
+  "projected": [
+   {
+    "typeID": 448,
+    "state": "ACTIVE",
+    "projectionRange": 5000
+   }
+  ]
  }
 ]
