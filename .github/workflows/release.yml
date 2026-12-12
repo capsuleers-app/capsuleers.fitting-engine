@@ -1,7 +1,7 @@
 name: release
 
 # Automatic code-release: every push to master (= every merged PR) bumps the version, publishes to npm
-# with the `prod` NPM_TOKEN and pushes the release commit + tag vX.Y.Z. Manual workflow_dispatch stays for
+# via npm trusted publishing (OIDC, `prod` environment, no token) and pushes the release commit + tag vX.Y.Z. Manual workflow_dispatch stays for
 # a minor/major bump. Data releases still come from sde-refresh.yml (daily).
 #
 # Version rule (scripts/next-version.sh): the Go twin's highest tag > mine -> reach it, otherwise
@@ -73,10 +73,11 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write   # npm trusted publishing (OIDC): no NPM_TOKEN
     concurrency:
       group: release
       cancel-in-progress: false
-    # NPM_TOKEN lives on the `prod` Environment secret — declare it to read it.
+    # npm's trusted publisher for this package is bound to release.yml + the `prod` environment.
     environment: prod
     steps:
       - name: Create GitHub App token
@@ -117,6 +118,10 @@ jobs:
           node-version: 20
           registry-url: https://registry.npmjs.org
 
+      - name: npm with trusted publishing (>= 11.5.1)
+        if: steps.decide.outputs.skip != 'true'
+        run: npm install -g npm@^11.5.1
+
       - name: Compute the version
         id: ver
         if: steps.decide.outputs.skip != 'true'
@@ -140,7 +145,6 @@ jobs:
       - name: Bump, publish & push
         if: steps.decide.outputs.skip != 'true'
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           BUMP: ${{ inputs.bump || 'auto' }}
           V: ${{ steps.ver.outputs.v }}
         run: |

@@ -8,7 +8,8 @@ release); new Pyfa hardcoded mechanics are detected by `npm run drift` and porte
 manually, then gated by both suites.
 
 Two CI publish paths (both gate on `npm run test:pyfa` + `npm run audit:coverage` + `npm run test:drones`
-and publish with the `prod`-environment `NPM_TOKEN`; both share `concurrency: release`):
+and publish via npm trusted publishing (OIDC, `id-token: write`, npm >= 11.5.1): npm trusts
+`release.yml` and `sde-refresh.yml` in the `prod` environment, no `NPM_TOKEN`; both share `concurrency: release`):
 - **`.github/workflows/release.yml`** — **automatic on every push to `master`** (= every merged PR):
   gate, bump, `npm publish`, release commit `chore(release): vX.Y.Z [auto]` + tag. Manual
   `workflow_dispatch` (`bump` = `auto`/`minor`/`major`) for a minor/major. PRs never tag: a `preview` job
