@@ -31,6 +31,9 @@ export function specTypes(spec) {
     for (const f of spec.fighters ?? []) add(f.typeID)
     for (const im of spec.implants ?? []) add(im.typeID)
     for (const b of spec.boosters ?? []) add(b.typeID)
+    // parity-ext scenarios (test/parity-ext): the beacon and the nested command/projected fits.
+    add(spec.systemEffectTypeID)
+    for (const x of [...(spec.commandFits ?? []), ...(spec.projectedFits ?? [])]) for (const t of specTypes(x.fit)) add(t)
     return out
 }
 

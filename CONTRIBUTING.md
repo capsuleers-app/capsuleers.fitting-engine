@@ -135,6 +135,8 @@ npm run diff -- --per-hull=2       # fewer real fits per hull
 npm run diff -- --ships=587,29990  # only these typeIDs
 npm run diff -- --group=Loki       # ships whose group name contains "Loki"
 npm run diff -- --limit=20         # first N ships (fast iteration)
+npm run diff -- --source=scenarios # parity-ext scenarios (test/parity-ext), not part of `all` yet
+npm run diff -- --write-ext        # regenerate test/parity-ext/fixtures-ext.json from the oracle
 npm run diff -- --only=bonused     # one of: bonused | non-bonused | t2 | mixed
 npm run diff -- --stats=offense,defense   # restrict compared stat groups
 npm run diff -- --tol=0.02         # custom relative tolerance (default 0.01)

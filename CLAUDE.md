@@ -9,12 +9,13 @@ Gemello Go: `../capsuleers.fitting-engine-go` (repo separato, stesse versioni): 
 ```bash
 npm run build            # tsup → dist/ (ESM + CJS + d.ts), entrambi gli entry
 npm run typecheck        # tsc --noEmit (stessa strictness del sito; niente noUncheckedIndexedAccess)
-npm run test:pyfa        # suite fixture Pyfa (662 asserzioni) — IL gate di rilascio
+npm run test:pyfa        # suite fixture Pyfa (662 asserzioni) + parity-ext ("Summary ext:") — IL gate di rilascio
 npm run test:smoke       # smoke base + ./node
 npm run test:drones      # banda droni
 npm run diff             # harness differenziale vs pyfa headless (--source=generated|workbench|implants|all, --strict)
 npm run diff:setup       # costruisce l'oracle pyfa in .pyfa/ (PYFA_REF=<commit>)
 npm run diff:recalibrate # rigenera known-diffs.mjs + PYFA_REF dopo un bump del pin
+npm run diff -- --source=scenarios | --write-ext  # parity-ext (test/parity-ext): scenari vs pyfa | rigenera fixture
 npm run stacking:build   # rigenera src/stackingPenalised.ts dal pyfa pinnato (--check per verificare)
 npm run audit:coverage   # effetti SDE senza handler ("truly silent: 0")
 npm run drift            # effects.py di pyfa vs snapshot + handler hardcoded (drift:update aggiorna)

@@ -15,6 +15,10 @@
  *
  * Run with:  npm run test:pyfa
  *
+ * Then the parity-ext suite (test/parity-ext/scenarios.mjs): hand-written scenarios (overheat, system
+ * effects, …) vs the pyfa values committed in fixtures-ext.json, with its own gate line
+ * `Summary ext: N passed, 0 failed.` (the Go twin runs it as TestParityExt).
+ *
  * Adding a new fit: drop a screenshot in `.test/pyfa/<shipname>.png`,
  * extract the EFT + Pyfa numbers, and append a new entry to `fixtures.json` (and to the Go twin's).
  */
@@ -32,6 +36,10 @@ import {
 } from '../../src/index'
 import { readFileSync } from 'node:fs'
 import { loadBundledDataset } from '../../src/node'
+import { fileURLToPath } from 'node:url'
+import { dirname, resolve } from 'node:path'
+// @ts-ignore -- plain .mjs shared with the diff harness, no type declarations
+import { runParityExt } from '../parity-ext/scenarios.mjs'
 
 // ---------------------------------------------------------------------------
 // Skill profile builder: All-V across every skill in the bucket.
@@ -273,7 +281,17 @@ async function main() {
 
     console.log('')
     console.log(`Summary: ${totalPassed} passed, ${totalFailed} failed.`)
-    process.exit(totalFailed === 0 ? 0 : 1)
+
+    // parity-ext: AFTER the 662 line, never folded into it.
+    const ext = runParityExt({
+        root: resolve(dirname(fileURLToPath(import.meta.url)), '../..'), computeFit, dataset, skillProfile,
+        damageProfile: DAMAGE_PROFILE_PRESETS.find(p => p.name === 'Uniform') ?? null,
+    })
+    console.log('')
+    for (const f of ext.failures) console.log(`  ✗ ext ${f}`)
+    for (const p of ext.pending) console.log(`  · ext pending: ${p}`)
+    console.log(`Summary ext: ${ext.passed} passed, ${ext.failed} failed.`)
+    process.exit(totalFailed === 0 && ext.failed === 0 && ext.passed > 0 ? 0 : 1)
 }
 
 main().catch(err => {

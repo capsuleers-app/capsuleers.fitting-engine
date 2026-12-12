@@ -20,6 +20,22 @@ Fit-spec shape:
     "subsystems":[ {"typeID":..} ],
     "modeTypeID": ..? }
 
+Optional extensions (parity-ext, see docs/claude/parity.md; every one of them is
+ignored when absent, so the output of a spec that does not carry them is
+byte-for-byte what it was before they existed):
+    "systemEffectTypeID": ..        effect beacon, added as a projected module
+                                    the way pyfa's GUI adds one
+    "factorReload": false           Fit.factorReload (pyfa's default is False)
+    "commandLinks":  [ {"linkType": "shield_all", "strength": 5,
+                        "mindlink": false, "active": true} ]
+    "commandFits":   [ {"fit": <fit-spec>, "active": true} ]
+    "projectedFits": [ {"fit": <fit-spec>, "amount": 1,
+                        "projectionRange": null, "active": true} ]
+  Module states: "OVERLOAD" (the engine's name) is "OVERHEATED" here.
+  Nested fit-specs are built like a top-level one, but their own
+  commandFits/projectedFits are NOT followed (pyfa skips command fits while it
+  calculates a booster in CalcType.COMMAND; nested projection is out of scope).
+
 Implants live on the FIT, never on the character: `Fit.appliedImplants` returns
 `character.implants` when `implantLocation == CHARACTER`, and the All-V character
 carries none — so a fit's implants would silently vanish. It is set explicitly
@@ -61,7 +77,7 @@ try:
 except Exception:
     _SPOOL = None
 
-_STATE = {"OFFLINE": -1, "ONLINE": 0, "ACTIVE": 1, "OVERHEATED": 2}
+_STATE = {"OFFLINE": -1, "ONLINE": 0, "ACTIVE": 1, "OVERHEATED": 2, "OVERLOAD": 2}
 _CHAR = None
 _UNIFORM = DamagePattern(25, 25, 25, 25) if DamagePattern else None
 
@@ -215,7 +231,93 @@ def build_fit(spec):
         except Exception:
             pass
 
+    # ---- parity-ext extensions: all optional, nothing below runs without them.
+    if spec.get("systemEffectTypeID"):
+        tid = spec["systemEffectTypeID"]
+        if not _known(tid):
+            _miss(tid, "systemEffect")
+        else:
+            # gui/fitCommands/calc/module/projectedAdd.py: Module(item) with
+            # fallback state ACTIVE, clamped by canHaveState(projectedOnto=fit),
+            # appended to fit.projectedModules.
+            beacon = Module(_item(tid))
+            beacon.state = FittingModuleState.ACTIVE
+            can = beacon.canHaveState(beacon.state, projectedOnto=fit)
+            if can is not True:
+                beacon.state = can
+            fit.projectedModules.append(beacon)
+            if beacon not in fit.projectedModules:
+                raise ValueError("system effect %s not projectable" % tid)
+
+    if "factorReload" in spec:
+        fit.factorReload = bool(spec["factorReload"])
+
+    for link in spec.get("commandLinks") or []:
+        from eos.saveddata.commandLink import CommandLink, COMMAND_LINK_DEFS
+        if link["linkType"] not in COMMAND_LINK_DEFS:
+            raise ValueError("unknown commandLinks linkType %r" % link["linkType"])
+        fit.commandLinks.append(CommandLink(
+            link["linkType"], int(link.get("strength", 0)),
+            mindlink=bool(link.get("mindlink", False)), active=bool(link.get("active", True))))
+
     return fit, dropped
+
+
+def link_fits(fit, spec, dropped):
+    """Attach the spec's commandFits / projectedFits to `fit`.
+
+    pyfa keeps both relations in the ORM (eos/db/saveddata/fit.py): the target's
+    commandFitDict / projectedFitDict are association proxies keyed by the
+    OTHER fit's ID, and calculateModifiedAttributes reads them back through
+    booster.getCommandInfo(target.ID) / source.getProjectionInfo(target.ID)
+    (boostedOnto / projectedOnto, keyed by the target's ID). So the fits need
+    real IDs: they are added to the in-memory saveddata session and flushed,
+    linked, flushed again, and only then is amount / projectionRange / active
+    set on the association row. Returns the fits to expunge once the stats are
+    read, so every spec starts from the same session state (unlinked specs never
+    touch the session at all).
+    """
+    cmd = spec.get("commandFits") or []
+    prj = spec.get("projectedFits") or []
+    if not cmd and not prj:
+        return []
+    S = eos.db.saveddata_session
+    built = []
+    for kind, entries in (("commandFit", cmd), ("projectedFit", prj)):
+        for e in entries:
+            sub, sub_dropped = build_fit(e["fit"])
+            for d in sub_dropped:
+                dropped.append({"typeID": d["typeID"], "kind": kind + ":" + d["kind"]})
+            built.append((kind, sub, e))
+    S.add(fit)
+    for _, sub, _ in built:
+        S.add(sub)
+    S.flush()
+    # Insertion order = spec order: pyfa's addCommandBonus keeps the FIRST of
+    # two equal boosts, so the order is part of the contract.
+    for kind, sub, _ in built:
+        if kind == "commandFit":
+            fit.commandFitDict[sub.ID] = sub
+        else:
+            fit.projectedFitDict[sub.ID] = sub
+    S.flush()
+    for kind, sub, e in built:
+        if kind == "commandFit":
+            info = sub.getCommandInfo(fit.ID)
+        else:
+            info = sub.getProjectionInfo(fit.ID)
+            info.amount = int(e.get("amount", 1))
+            info.projectionRange = None if e.get("projectionRange") is None else float(e["projectionRange"])
+        info.active = bool(e.get("active", True))
+    S.flush()
+    return [fit] + [sub for _, sub, _ in built]
+
+
+def unlink_fits(fits):
+    S = eos.db.saveddata_session
+    for f in fits:
+        if f in S:
+            S.expunge(f)
 
 
 def _num(v):
@@ -323,21 +425,208 @@ def main():
         json.dump({"attrs": attrs}, sys.stdout)
         return
 
-    specs = payload
-    out = []
-    for spec in specs:
-        rec = {"id": spec.get("id")}
+    if isinstance(payload, dict) and payload.get("op") == "ext-fixtures":
+        ext_fixtures(payload)
+        return
+
+    if isinstance(payload, dict) and payload.get("op") == "selftest":
+        json.dump(selftest(), sys.stdout)
+        return
+
+    json.dump([compute_spec(spec) for spec in payload], sys.stdout)
+
+
+def compute_spec(spec):
+    rec = {"id": spec.get("id")}
+    linked = []
+    try:
+        fit, dropped = build_fit(spec)
+        linked = link_fits(fit, spec, dropped)
+        rec["stats"] = stats(fit)
+        rec["ok"] = True
+        if dropped:
+            rec["dropped"] = dropped
+    except Exception as e:
+        rec["ok"] = False
+        rec["error"] = repr(e)
+    finally:
+        unlink_fits(linked)
+    return rec
+
+
+def _flatten(obj, prefix=""):
+    out = {}
+    for k, v in obj.items():
+        key = prefix + "." + k if prefix else k
+        if isinstance(v, dict):
+            out.update(_flatten(v, key))
+        else:
+            out[key] = v
+    return out
+
+
+def ext_fixtures(payload):
+    """`{"op": "ext-fixtures", "pyfaRef": "...", "scenarios": [...]}` writes the
+    parity-ext expected values (test/parity-ext/fixtures-ext.json) to stdout.
+
+    The bytes come from HERE, not from the Go or TS caller, so the file is
+    identical in the two repos by construction. Every scenario is computed,
+    `pending` ones included (their values document what the oracle answers for
+    an input the engines do not take yet). A scenario the pinned pyfa cannot
+    build exactly as written (error or dropped type) aborts the run: a fixture
+    must never encode a different fit."""
+    fixtures = []
+    for sc in payload["scenarios"]:
+        rec = compute_spec(sc)
+        if not rec.get("ok") or rec.get("dropped"):
+            sys.stderr.write("[oracle] scenario %s not computable at this pin: %s\n"
+                             % (sc.get("id"), rec.get("error") or rec.get("dropped")))
+            sys.exit(3)
+        fixtures.append({"id": sc["id"], "expected": _flatten(rec["stats"])})
+    doc = {
+        "generatedBy": "oracle/pyfa_oracle.py op ext-fixtures (go run ./tools/diff -write-ext | npm run diff -- --write-ext); do not edit",
+        "pyfaRef": payload.get("pyfaRef"),
+        "fixtures": fixtures,
+    }
+    sys.stdout.write(json.dumps(doc, indent=1) + "\n")
+
+
+# ---------------------------------------------------------------------------
+# GUI code pyfa does not keep in eos. Loaded lazily (only `selftest` and the
+# later parity-ext PRs that need it): importing it the normal way drags in
+# gui.mainFrame and wx.adv, which the headless stub cannot satisfy.
+_GUI = {}
+
+
+def _stub_module(name, **attrs):
+    import types
+    if name not in sys.modules:
+        m = types.ModuleType(name)
+        m.__dict__.update(attrs)
+        sys.modules[name] = m
+    return sys.modules[name]
+
+
+def gui_thermodynamics():
+    """`Thermodynamics` from gui/builtinViewColumns/heat.py (time to burnout),
+    executed from pyfa's own file. Only its three GUI-side imports are stubbed
+    (bitmap loader, ViewColumn base, service.fit which needs `requests`); the
+    class itself uses none of them."""
+    if "heat" not in _GUI:
+        import importlib.util
+        import os
+
+        class _ViewColumn:
+            @classmethod
+            def register(cls):
+                pass
+
         try:
-            fit, dropped = build_fit(spec)
-            rec["stats"] = stats(fit)
-            rec["ok"] = True
-            if dropped:
-                rec["dropped"] = dropped
-        except Exception as e:
-            rec["ok"] = False
-            rec["error"] = repr(e)
-        out.append(rec)
-    json.dump(out, sys.stdout)
+            import service.fit  # noqa: F401
+        except Exception:
+            _stub_module("service.fit", Fit=object)
+        _stub_module("gui")
+        _stub_module("gui.bitmap_loader", BitmapLoader=object)
+        _stub_module("gui.viewColumn", ViewColumn=_ViewColumn)
+        spec = importlib.util.spec_from_file_location(
+            "pyfa_gui_heat", os.path.join("gui", "builtinViewColumns", "heat.py"))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        _GUI["heat"] = mod.Thermodynamics
+    return _GUI["heat"]
+
+
+def gui_graph_getter(graph):
+    """graphs/data/<graph>/getter.py without graphs/data/__init__.py (which
+    imports every graph's GUI half). Returns the module."""
+    import importlib
+    import os
+    _stub_module("graphs.data").__path__ = [os.path.abspath(os.path.join("graphs", "data"))]
+    _stub_module("graphs.data." + graph).__path__ = [os.path.abspath(os.path.join("graphs", "data", graph))]
+    return importlib.import_module("graphs.data.%s.getter" % graph)
+
+
+def selftest():
+    """`{"op": "selftest"}`: the PR-0 spikes, kept runnable. Each check builds
+    fits through the same paths as a real spec and states what pyfa must do."""
+    checks = []
+
+    def check(name, ok, detail):
+        checks.append({"name": name, "ok": bool(ok), "detail": detail})
+
+    def calc(spec):
+        rec = compute_spec(spec)
+        if not rec.get("ok"):
+            raise RuntimeError(rec.get("error"))
+        return _flatten(rec["stats"])
+
+    rifter = {"shipTypeID": 587, "modules": [{"typeID": 438, "state": "ACTIVE"}]}
+    claymore = {"shipTypeID": 22468, "modules": [
+        {"typeID": 43555, "state": "ACTIVE", "chargeTypeID": 42695},   # Shield Command Burst II, Harmonizing
+        {"typeID": 43556, "state": "ACTIVE", "chargeTypeID": 42838}]}  # Skirmish Command Burst II, Evasive
+    vexor_web = {"shipTypeID": 626, "modules": [{"typeID": 527, "state": "ACTIVE"}]}  # Stasis Webifier II
+    try:
+        base = calc(dict(rifter, id="base"))
+        boosted = calc(dict(rifter, id="cmd", commandFits=[{"fit": claymore}]))
+        check("commandFits applies the booster's bursts",
+              boosted["defense.shieldResist.em"] > base["defense.shieldResist.em"] + 1
+              and boosted["navigation.signatureRadius"] < base["navigation.signatureRadius"],
+              {"shieldEm": [base["defense.shieldResist.em"], boosted["defense.shieldResist.em"]],
+               "sig": [base["navigation.signatureRadius"], boosted["navigation.signatureRadius"]]})
+        off = calc(dict(rifter, id="cmd-off", commandFits=[{"fit": claymore, "active": False}]))
+        check("commandFits active=false is inert", off == base, None)
+        link = calc(dict(rifter, id="link", commandLinks=[{"linkType": "shield_harmonizing", "strength": 5}]))
+        check("commandLinks applies a generic link",
+              link["defense.shieldResist.em"] > base["defense.shieldResist.em"] + 1,
+              [base["defense.shieldResist.em"], link["defense.shieldResist.em"]])
+        one = calc(dict(rifter, id="web1", projectedFits=[{"fit": vexor_web}]))
+        two = calc(dict(rifter, id="web2", projectedFits=[{"fit": vexor_web, "amount": 2}]))
+        far = calc(dict(rifter, id="webfar", projectedFits=[{"fit": vexor_web, "projectionRange": 50000}]))
+        poff = calc(dict(rifter, id="weboff", projectedFits=[{"fit": vexor_web, "active": False}]))
+        v = lambda r: r["navigation.maxVelocity"]
+        check("projectedFits applies, amount stacks, range and active gate it",
+              v(two) < v(one) < v(base) and v(far) == v(base) and v(poff) == v(base),
+              {"base": v(base), "x1": v(one), "x2": v(two), "50km": v(far), "inactive": v(poff)})
+        rich = {"shipTypeID": 29984,  # Tengu: subsystems, charge, drones, implant, booster
+                "subsystems": [{"typeID": 45625}, {"typeID": 45590}, {"typeID": 45615}, {"typeID": 45601}],
+                "modules": [{"typeID": 527, "state": "ACTIVE"}, {"typeID": 3841, "state": "ACTIVE"},
+                            {"typeID": 43555, "state": "ACTIVE", "chargeTypeID": 42695}],
+                "implants": [{"typeID": 19685}], "boosters": [{"typeID": 9950, "sideEffects": []}],
+                "drones": [{"typeID": 2466, "count": 2, "active": 2}]}
+        rich_base = calc(dict(rich, id="rich"))
+        rich_proj = calc(dict(rifter, id="rich-proj", projectedFits=[{"fit": rich}]))
+        rich_cmd = calc(dict(rich, id="rich-cmd", commandFits=[{"fit": claymore}]))
+        check("rich fits (T3C subsystems, drones, implants, boosters) survive the flush",
+              v(rich_proj) < v(base) and rich_cmd["defense.shieldResist.em"] > rich_base["defense.shieldResist.em"],
+              {"rifterWebbedByTengu": v(rich_proj),
+               "tenguShieldEm": [rich_base["defense.shieldResist.em"], rich_cmd["defense.shieldResist.em"]]})
+        again = calc(dict(rifter, id="base-again"))
+        check("an unlinked spec after linked ones is unchanged (batch isolation)", again == base, None)
+    except Exception as e:  # noqa: BLE001
+        check("multi-fit", False, repr(e))
+
+    try:
+        T = gui_thermodynamics()
+        fit, _ = build_fit({"shipTypeID": 587, "modules": [
+            {"typeID": 438, "state": "OVERLOAD"}, {"typeID": 2048, "state": "ACTIVE"}]})
+        fit.calculateModifiedAttributes()
+        th = T(fit)
+        cycles = [th.calcBurnCycles(m) for m in fit.modules if m.state == FittingModuleState.OVERHEATED]
+        check("gui heat.py Thermodynamics runs headless", len(cycles) == 1 and cycles[0] > 0, cycles)
+    except Exception as e:  # noqa: BLE001
+        check("gui heat.py Thermodynamics runs headless", False, repr(e))
+
+    graphs = ["fitCapacitor", "fitDamageStats", "fitMobility", "fitWarpTime", "fitLockTime",
+              "fitShieldRegen", "fitRemoteReps", "fitEwarStats", "fitEcmBurstScanresDamps",
+              "fitApplicationProfile"]
+    failed = []
+    for g in graphs:
+        try:
+            gui_graph_getter(g)
+        except Exception as e:  # noqa: BLE001
+            failed.append("%s: %r" % (g, e))
+    check("graphs/data/*/getter.py import headless", not failed, failed or graphs)
+    return {"ok": all(c["ok"] for c in checks), "checks": checks}
 
 
 if __name__ == "__main__":

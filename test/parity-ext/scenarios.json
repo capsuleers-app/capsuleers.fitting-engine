@@ -1,0 +1,1030 @@
+[
+ {
+  "id": "ovl-rifter-ab",
+  "note": "Rifter, 1MN Afterburner II overloaded",
+  "shipTypeID": 587,
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 2889,
+    "state": "ACTIVE",
+    "chargeTypeID": 21898
+   },
+   {
+    "id": "h1",
+    "slotType": "HI",
+    "position": 1,
+    "typeID": 2889,
+    "state": "ACTIVE",
+    "chargeTypeID": 21898
+   },
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 438,
+    "state": "OVERLOAD"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 2048,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l1",
+    "slotType": "LO",
+    "position": 1,
+    "typeID": 1183,
+    "state": "ACTIVE"
+   }
+  ]
+ },
+ {
+  "id": "ovl-punisher-all",
+  "note": "Punisher, lasers + AB + heat sink + repairer overloaded",
+  "shipTypeID": 597,
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 3041,
+    "state": "OVERLOAD",
+    "chargeTypeID": 23071
+   },
+   {
+    "id": "h1",
+    "slotType": "HI",
+    "position": 1,
+    "typeID": 3041,
+    "state": "OVERLOAD",
+    "chargeTypeID": 23071
+   },
+   {
+    "id": "h2",
+    "slotType": "HI",
+    "position": 2,
+    "typeID": 3041,
+    "state": "OVERLOAD",
+    "chargeTypeID": 23071
+   },
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 438,
+    "state": "OVERLOAD"
+   },
+   {
+    "id": "m1",
+    "slotType": "MED",
+    "position": 1,
+    "typeID": 3244,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 2364,
+    "state": "OVERLOAD"
+   },
+   {
+    "id": "l1",
+    "slotType": "LO",
+    "position": 1,
+    "typeID": 2364,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l2",
+    "slotType": "LO",
+    "position": 2,
+    "typeID": 1183,
+    "state": "OVERLOAD"
+   },
+   {
+    "id": "l3",
+    "slotType": "LO",
+    "position": 3,
+    "typeID": 2048,
+    "state": "ACTIVE"
+   }
+  ]
+ },
+ {
+  "id": "ovl-drake-all",
+  "note": "Drake, launchers, AB, hardeners, BCS overloaded",
+  "shipTypeID": 24698,
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 2410,
+    "state": "OVERLOAD",
+    "chargeTypeID": 209
+   },
+   {
+    "id": "h1",
+    "slotType": "HI",
+    "position": 1,
+    "typeID": 2410,
+    "state": "OVERLOAD",
+    "chargeTypeID": 209
+   },
+   {
+    "id": "h2",
+    "slotType": "HI",
+    "position": 2,
+    "typeID": 2410,
+    "state": "OVERLOAD",
+    "chargeTypeID": 209
+   },
+   {
+    "id": "h3",
+    "slotType": "HI",
+    "position": 3,
+    "typeID": 2410,
+    "state": "OVERLOAD",
+    "chargeTypeID": 209
+   },
+   {
+    "id": "h4",
+    "slotType": "HI",
+    "position": 4,
+    "typeID": 2410,
+    "state": "OVERLOAD",
+    "chargeTypeID": 209
+   },
+   {
+    "id": "h5",
+    "slotType": "HI",
+    "position": 5,
+    "typeID": 2410,
+    "state": "OVERLOAD",
+    "chargeTypeID": 209
+   },
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 12058,
+    "state": "OVERLOAD"
+   },
+   {
+    "id": "m1",
+    "slotType": "MED",
+    "position": 1,
+    "typeID": 3841,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "m2",
+    "slotType": "MED",
+    "position": 2,
+    "typeID": 3841,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "m3",
+    "slotType": "MED",
+    "position": 3,
+    "typeID": 2281,
+    "state": "OVERLOAD"
+   },
+   {
+    "id": "m4",
+    "slotType": "MED",
+    "position": 4,
+    "typeID": 2301,
+    "state": "OVERLOAD"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 22291,
+    "state": "OVERLOAD"
+   },
+   {
+    "id": "l1",
+    "slotType": "LO",
+    "position": 1,
+    "typeID": 22291,
+    "state": "OVERLOAD"
+   },
+   {
+    "id": "l2",
+    "slotType": "LO",
+    "position": 2,
+    "typeID": 2048,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l3",
+    "slotType": "LO",
+    "position": 3,
+    "typeID": 2048,
+    "state": "OFFLINE"
+   }
+  ]
+ },
+ {
+  "id": "ovl-hurricane-guns-mwd",
+  "note": "Hurricane, autocannons, MWD, one gyro overloaded",
+  "shipTypeID": 24702,
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 2897,
+    "state": "OVERLOAD",
+    "chargeTypeID": 21896
+   },
+   {
+    "id": "h1",
+    "slotType": "HI",
+    "position": 1,
+    "typeID": 2897,
+    "state": "OVERLOAD",
+    "chargeTypeID": 21896
+   },
+   {
+    "id": "h2",
+    "slotType": "HI",
+    "position": 2,
+    "typeID": 2897,
+    "state": "OVERLOAD",
+    "chargeTypeID": 21896
+   },
+   {
+    "id": "h3",
+    "slotType": "HI",
+    "position": 3,
+    "typeID": 2897,
+    "state": "OVERLOAD",
+    "chargeTypeID": 21896
+   },
+   {
+    "id": "h4",
+    "slotType": "HI",
+    "position": 4,
+    "typeID": 2897,
+    "state": "OVERLOAD",
+    "chargeTypeID": 21896
+   },
+   {
+    "id": "h5",
+    "slotType": "HI",
+    "position": 5,
+    "typeID": 2897,
+    "state": "OVERLOAD",
+    "chargeTypeID": 21896
+   },
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 12076,
+    "state": "OVERLOAD"
+   },
+   {
+    "id": "m1",
+    "slotType": "MED",
+    "position": 1,
+    "typeID": 3841,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "m2",
+    "slotType": "MED",
+    "position": 2,
+    "typeID": 527,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 519,
+    "state": "OVERLOAD"
+   },
+   {
+    "id": "l1",
+    "slotType": "LO",
+    "position": 1,
+    "typeID": 519,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l2",
+    "slotType": "LO",
+    "position": 2,
+    "typeID": 2048,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l3",
+    "slotType": "LO",
+    "position": 3,
+    "typeID": 20353,
+    "state": "ACTIVE"
+   }
+  ]
+ },
+ {
+  "id": "ovl-caracal-rlml",
+  "note": "Caracal, rapid lights, AB, hardener, BCS overloaded",
+  "shipTypeID": 621,
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 1877,
+    "state": "OVERLOAD",
+    "chargeTypeID": 210
+   },
+   {
+    "id": "h1",
+    "slotType": "HI",
+    "position": 1,
+    "typeID": 1877,
+    "state": "OVERLOAD",
+    "chargeTypeID": 210
+   },
+   {
+    "id": "h2",
+    "slotType": "HI",
+    "position": 2,
+    "typeID": 1877,
+    "state": "OVERLOAD",
+    "chargeTypeID": 210
+   },
+   {
+    "id": "h3",
+    "slotType": "HI",
+    "position": 3,
+    "typeID": 1877,
+    "state": "OVERLOAD",
+    "chargeTypeID": 210
+   },
+   {
+    "id": "h4",
+    "slotType": "HI",
+    "position": 4,
+    "typeID": 1877,
+    "state": "OVERLOAD",
+    "chargeTypeID": 210
+   },
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 12058,
+    "state": "OVERLOAD"
+   },
+   {
+    "id": "m1",
+    "slotType": "MED",
+    "position": 1,
+    "typeID": 3831,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "m2",
+    "slotType": "MED",
+    "position": 2,
+    "typeID": 2281,
+    "state": "OVERLOAD"
+   },
+   {
+    "id": "m3",
+    "slotType": "MED",
+    "position": 3,
+    "typeID": 527,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "m4",
+    "slotType": "MED",
+    "position": 4,
+    "typeID": 3244,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 22291,
+    "state": "OVERLOAD"
+   },
+   {
+    "id": "l1",
+    "slotType": "LO",
+    "position": 1,
+    "typeID": 2048,
+    "state": "ACTIVE"
+   }
+  ]
+ },
+ {
+  "id": "ovl-vexor-rah-rep",
+  "note": "Vexor, AB, repairer, Reactive Armor Hardener overloaded, drones out",
+  "shipTypeID": 626,
+  "modules": [
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 12058,
+    "state": "OVERLOAD"
+   },
+   {
+    "id": "m1",
+    "slotType": "MED",
+    "position": 1,
+    "typeID": 527,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "m2",
+    "slotType": "MED",
+    "position": 2,
+    "typeID": 3244,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 3530,
+    "state": "OVERLOAD"
+   },
+   {
+    "id": "l1",
+    "slotType": "LO",
+    "position": 1,
+    "typeID": 4403,
+    "state": "OVERLOAD"
+   },
+   {
+    "id": "l2",
+    "slotType": "LO",
+    "position": 2,
+    "typeID": 20353,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l3",
+    "slotType": "LO",
+    "position": 3,
+    "typeID": 2048,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l4",
+    "slotType": "LO",
+    "position": 4,
+    "typeID": 519,
+    "state": "ACTIVE"
+   }
+  ],
+  "drones": [
+   {
+    "typeID": 2185,
+    "count": 5,
+    "active": 5
+   }
+  ]
+ },
+ {
+  "id": "sys-c6-pulsar-drake",
+  "note": "Drake in a C6 Pulsar",
+  "shipTypeID": 24698,
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 2410,
+    "state": "ACTIVE",
+    "chargeTypeID": 209
+   },
+   {
+    "id": "h1",
+    "slotType": "HI",
+    "position": 1,
+    "typeID": 2410,
+    "state": "ACTIVE",
+    "chargeTypeID": 209
+   },
+   {
+    "id": "h2",
+    "slotType": "HI",
+    "position": 2,
+    "typeID": 2410,
+    "state": "ACTIVE",
+    "chargeTypeID": 209
+   },
+   {
+    "id": "h3",
+    "slotType": "HI",
+    "position": 3,
+    "typeID": 2410,
+    "state": "ACTIVE",
+    "chargeTypeID": 209
+   },
+   {
+    "id": "h4",
+    "slotType": "HI",
+    "position": 4,
+    "typeID": 2410,
+    "state": "ACTIVE",
+    "chargeTypeID": 209
+   },
+   {
+    "id": "h5",
+    "slotType": "HI",
+    "position": 5,
+    "typeID": 2410,
+    "state": "ACTIVE",
+    "chargeTypeID": 209
+   },
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 12058,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "m1",
+    "slotType": "MED",
+    "position": 1,
+    "typeID": 3841,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "m2",
+    "slotType": "MED",
+    "position": 2,
+    "typeID": 3841,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "m3",
+    "slotType": "MED",
+    "position": 3,
+    "typeID": 2281,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "m4",
+    "slotType": "MED",
+    "position": 4,
+    "typeID": 2301,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 22291,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l1",
+    "slotType": "LO",
+    "position": 1,
+    "typeID": 22291,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l2",
+    "slotType": "LO",
+    "position": 2,
+    "typeID": 2048,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l3",
+    "slotType": "LO",
+    "position": 3,
+    "typeID": 2048,
+    "state": "OFFLINE"
+   }
+  ],
+  "systemEffectTypeID": 30869
+ },
+ {
+  "id": "sys-c6-wolfrayet-vexor",
+  "note": "Vexor in a C6 Wolf-Rayet",
+  "shipTypeID": 626,
+  "modules": [
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 12058,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "m1",
+    "slotType": "MED",
+    "position": 1,
+    "typeID": 527,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "m2",
+    "slotType": "MED",
+    "position": 2,
+    "typeID": 3244,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 3530,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l1",
+    "slotType": "LO",
+    "position": 1,
+    "typeID": 4403,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l2",
+    "slotType": "LO",
+    "position": 2,
+    "typeID": 20353,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l3",
+    "slotType": "LO",
+    "position": 3,
+    "typeID": 2048,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l4",
+    "slotType": "LO",
+    "position": 4,
+    "typeID": 519,
+    "state": "ACTIVE"
+   }
+  ],
+  "drones": [
+   {
+    "typeID": 2185,
+    "count": 5,
+    "active": 5
+   }
+  ],
+  "systemEffectTypeID": 30879
+ },
+ {
+  "id": "sys-c6-cataclysmic-vexor",
+  "note": "Vexor in a C6 Cataclysmic Variable",
+  "shipTypeID": 626,
+  "modules": [
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 12058,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "m1",
+    "slotType": "MED",
+    "position": 1,
+    "typeID": 527,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "m2",
+    "slotType": "MED",
+    "position": 2,
+    "typeID": 3244,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 3530,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l1",
+    "slotType": "LO",
+    "position": 1,
+    "typeID": 4403,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l2",
+    "slotType": "LO",
+    "position": 2,
+    "typeID": 20353,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l3",
+    "slotType": "LO",
+    "position": 3,
+    "typeID": 2048,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l4",
+    "slotType": "LO",
+    "position": 4,
+    "typeID": 519,
+    "state": "ACTIVE"
+   }
+  ],
+  "drones": [
+   {
+    "typeID": 2185,
+    "count": 5,
+    "active": 5
+   }
+  ],
+  "systemEffectTypeID": 30882
+ },
+ {
+  "id": "cmd-fit-claymore-rifter",
+  "note": "Rifter boosted by a Claymore (Shield Harmonizing + Evasive Maneuvers)",
+  "shipTypeID": 587,
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 2889,
+    "state": "ACTIVE",
+    "chargeTypeID": 21898
+   },
+   {
+    "id": "h1",
+    "slotType": "HI",
+    "position": 1,
+    "typeID": 2889,
+    "state": "ACTIVE",
+    "chargeTypeID": 21898
+   },
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 438,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 2048,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l1",
+    "slotType": "LO",
+    "position": 1,
+    "typeID": 1183,
+    "state": "ACTIVE"
+   }
+  ],
+  "pending": "PR-3b commandFits",
+  "commandFits": [
+   {
+    "fit": {
+     "shipTypeID": 22468,
+     "modules": [
+      {
+       "id": "h0",
+       "slotType": "HI",
+       "position": 0,
+       "typeID": 43555,
+       "state": "ACTIVE",
+       "chargeTypeID": 42695
+      },
+      {
+       "id": "h1",
+       "slotType": "HI",
+       "position": 1,
+       "typeID": 43556,
+       "state": "ACTIVE",
+       "chargeTypeID": 42838
+      }
+     ]
+    },
+    "active": true
+   }
+  ]
+ },
+ {
+  "id": "cmd-link-shield-drake",
+  "note": "Drake with a generic All Shield Links (strength 5, mindlink)",
+  "shipTypeID": 24698,
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 2410,
+    "state": "ACTIVE",
+    "chargeTypeID": 209
+   },
+   {
+    "id": "h1",
+    "slotType": "HI",
+    "position": 1,
+    "typeID": 2410,
+    "state": "ACTIVE",
+    "chargeTypeID": 209
+   },
+   {
+    "id": "h2",
+    "slotType": "HI",
+    "position": 2,
+    "typeID": 2410,
+    "state": "ACTIVE",
+    "chargeTypeID": 209
+   },
+   {
+    "id": "h3",
+    "slotType": "HI",
+    "position": 3,
+    "typeID": 2410,
+    "state": "ACTIVE",
+    "chargeTypeID": 209
+   },
+   {
+    "id": "h4",
+    "slotType": "HI",
+    "position": 4,
+    "typeID": 2410,
+    "state": "ACTIVE",
+    "chargeTypeID": 209
+   },
+   {
+    "id": "h5",
+    "slotType": "HI",
+    "position": 5,
+    "typeID": 2410,
+    "state": "ACTIVE",
+    "chargeTypeID": 209
+   },
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 12058,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "m1",
+    "slotType": "MED",
+    "position": 1,
+    "typeID": 3841,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "m2",
+    "slotType": "MED",
+    "position": 2,
+    "typeID": 3841,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "m3",
+    "slotType": "MED",
+    "position": 3,
+    "typeID": 2281,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "m4",
+    "slotType": "MED",
+    "position": 4,
+    "typeID": 2301,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 22291,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l1",
+    "slotType": "LO",
+    "position": 1,
+    "typeID": 22291,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l2",
+    "slotType": "LO",
+    "position": 2,
+    "typeID": 2048,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l3",
+    "slotType": "LO",
+    "position": 3,
+    "typeID": 2048,
+    "state": "OFFLINE"
+   }
+  ],
+  "pending": "PR-3a commandLinks",
+  "commandLinks": [
+   {
+    "linkType": "shield_all",
+    "strength": 5,
+    "mindlink": true,
+    "active": true
+   }
+  ]
+ },
+ {
+  "id": "prj-fit-web-x2-rifter",
+  "note": "Rifter webbed by 2 copies of a Vexor fit at 5 km",
+  "shipTypeID": 587,
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 2889,
+    "state": "ACTIVE",
+    "chargeTypeID": 21898
+   },
+   {
+    "id": "h1",
+    "slotType": "HI",
+    "position": 1,
+    "typeID": 2889,
+    "state": "ACTIVE",
+    "chargeTypeID": 21898
+   },
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 438,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 2048,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l1",
+    "slotType": "LO",
+    "position": 1,
+    "typeID": 1183,
+    "state": "ACTIVE"
+   }
+  ],
+  "pending": "PR-4 projectedFits",
+  "projectedFits": [
+   {
+    "fit": {
+     "shipTypeID": 626,
+     "modules": [
+      {
+       "id": "m0",
+       "slotType": "MED",
+       "position": 0,
+       "typeID": 527,
+       "state": "ACTIVE"
+      }
+     ]
+    },
+    "amount": 2,
+    "projectionRange": 5000,
+    "active": true
+   }
+  ]
+ }
+]

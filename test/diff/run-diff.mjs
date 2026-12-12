@@ -16,9 +16,13 @@
  *   npm run diff -- --tol=0.02 --json  # custom tolerance / machine output
  *   npm run diff -- --only=bonused     # only one fit type
  *   npm run diff -- --stats=offense,defense  # only some stat groups
+ *   npm run diff -- --source=scenarios # parity-ext scenarios (test/parity-ext, not in `all` yet)
+ *   npm run diff -- --write-ext        # regenerate test/parity-ext/fixtures-ext.json from the oracle
+ *
+ * $PYFA_DIR overrides the oracle location (default .pyfa), like the Go twin.
  */
 import { spawnSync } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, resolve } from 'node:path'
 import { loadBundledDataset, buildAllVSkillProfile } from '../../dist/node.js'
@@ -28,9 +32,11 @@ import { loadWorkbenchFits, generateImplantFits, generateImplantMatrix } from '.
 import { oursToSchema, flatten, diffStats } from './stat-schema.mjs'
 import { isKnownDiff, knownDiffReason, KNOWN_DIFFS } from './known-diffs.mjs'
 import { specTypes, typeAttrDrift, fmtNum } from './attr-drift.mjs'
+import { loadScenarios, scenarioSpec, computeOurs, EXT_FIXTURES } from '../parity-ext/scenarios.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
-const PYFA = resolve(HERE, '../../.pyfa')
+const ROOT = resolve(HERE, '../..')
+const PYFA = process.env.PYFA_DIR ? resolve(process.env.PYFA_DIR) : resolve(ROOT, '.pyfa')
 
 function parseArgs(argv) {
     const a = { tol: 0.01, eps: 0.01, source: 'generated' }
@@ -47,6 +53,7 @@ function parseArgs(argv) {
         else if (k === 'strict') a.strict = true
         else if (k === 'source') a.source = v
         else if (k === 'per-hull') a.perHull = Number(v)
+        else if (k === 'write-ext') a.writeExt = true
     }
     return a
 }
@@ -77,9 +84,17 @@ const toOracleSpec = (spec, id) => ({
     fighters: spec.fighters ?? [],
     implants: (spec.implants ?? []).map(im => ({ typeID: im.typeID })),
     boosters: (spec.boosters ?? []).map(b => ({ typeID: b.typeID, sideEffects: b.activeSideEffects ?? [] })),
+    // parity-ext extensions (test/parity-ext/scenarios.mjs), only when set: the other corpora's specs
+    // serialise exactly as before.
+    ...(spec.oracleExtra ?? {}),
 })
 
 function callOracle(payload) {
+    return JSON.parse(callOracleRaw(payload))
+}
+
+/** The oracle's stdout untouched (--write-ext writes those bytes as they are). */
+function callOracleRaw(payload) {
     const py = resolve(PYFA, '.venv/bin/python')
     const res = spawnSync(py, [resolve(HERE, '../../oracle/pyfa_oracle.py')], {
         cwd: PYFA,
@@ -90,7 +105,7 @@ function callOracle(payload) {
         console.error('[oracle] failed:', res.stderr?.slice(-2000))
         process.exit(2)
     }
-    return JSON.parse(res.stdout)
+    return res.stdout
 }
 
 function runOracle(specs) {
@@ -117,6 +132,7 @@ async function main() {
         console.error('Oracle not set up. Run: npm run diff:setup'); process.exit(2)
     }
     const dataset = await loadBundledDataset()
+    if (args.writeExt) return writeExt(dataset)
     const ALLV = buildAllVSkillProfile(dataset)
     // The oracle sets a Uniform 25/25/25/25 damagePattern; pass the same so a
     // Reactive Armor Hardener adapts identically (without a profile our RAH
@@ -188,6 +204,18 @@ async function main() {
                 corpusNotes.push(`implants: ${absent.size} item(s) absent from the pinned pyfa staticdata — excluded (pyfa's SDE trails CCP's; not an engine difference)`)
             }
             console.error(`[diff]   implants: full matrix on ${ref?.name ?? '—'} + rotating slice on ${rest.length} hulls → ${kept} comparable fits`)
+        } else if (source === 'scenarios') {
+            const shipIds = new Set(ships.map(s => s.id))
+            let kept = 0, pending = 0
+            for (const sc of loadScenarios(ROOT)) {
+                // Inputs the engine does not take yet: their oracle values are in fixtures-ext.json.
+                if (sc.pending) { pending++; continue }
+                const ship = dataset.typesByBucket.ships.get(sc.shipTypeID)
+                if (!ship) { console.error(`[diff] scenario ${sc.id}: ship ${sc.shipTypeID} not in the bundle`); process.exit(2) }
+                if (!shipIds.has(sc.shipTypeID)) continue
+                specs.push({ ship, spec: scenarioSpec(sc) }); kept++
+            }
+            console.error(`[diff]   scenarios: ${kept} comparable, ${pending} pending engine support`)
         } else {
             console.error(`[diff] unknown source "${source}"`); process.exit(2)
         }
@@ -201,8 +229,7 @@ async function main() {
         const id = `${ship.id}:${spec.fitType}`
         let oursFlat = null
         try {
-            const c = computeFit(toOurFit(spec), dataset, { skillProfile: ALLV, damageProfile: UNIFORM })
-            oursFlat = flatten(oursToSchema(c.derived))
+            oursFlat = computeOurs(computeFit, dataset, toOurFit(spec), spec, ALLV, UNIFORM)
         } catch (e) { oursFlat = { __error: e.message } }
         items.push({ id, ship, fitType: spec.fitType, oursFlat, types: specTypes(spec) })
         oracleSpecs.push(toOracleSpec(spec, id))
@@ -290,6 +317,34 @@ async function main() {
     // report names the fix. It is reported SEPARATELY from stat diffs so a red
     // run is diagnosable at a glance ("bump the pin" vs "the engine moved").
     process.exit(unexpected.length || drift.length || attrDrift.length ? 1 : 0)
+}
+
+/**
+ * --write-ext: regenerate test/parity-ext/fixtures-ext.json from the oracle. The bytes are written by
+ * oracle/pyfa_oracle.py itself, so the file is identical to the Go twin's (`go run ./tools/diff
+ * -write-ext`) by construction. Refuses on attribute drift: a fixture must describe the fit as OUR
+ * bundle describes it.
+ */
+function writeExt(dataset) {
+    const scenarios = loadScenarios(ROOT)
+    const all = []
+    for (const sc of scenarios) for (const t of specTypes(sc)) if (!all.includes(t)) all.push(t)
+    const { attrs } = callOracle({ op: 'attrs', typeIDs: all })
+    const drifted = []
+    for (const t of all) {
+        const type = dataset.getType(t)
+        if (!type) drifted.push(`${t} (absent from our bundle)`)
+        else if (typeAttrDrift(dataset, type, attrs[String(t)]).length) drifted.push(`${t} ${type.name}`)
+    }
+    if (drifted.length) {
+        console.error(`[diff] scenario types in staticdata drift vs the pinned pyfa, fixtures not written: ${drifted.join(', ')}`)
+        process.exit(2)
+    }
+    // The pin lives in diff-parity.yml (`PYFA_REF: <sha>`), as for scripts/recalibrate-pyfa-pin.mjs.
+    const pyfaRef = /PYFA_REF:\s*([0-9a-f]{7,40})/.exec(readFileSync(resolve(ROOT, '.github/workflows/diff-parity.yml'), 'utf8'))?.[1] ?? null
+    const out = callOracleRaw({ op: 'ext-fixtures', pyfaRef, scenarios: JSON.parse(readFileSync(resolve(ROOT, 'test/parity-ext/scenarios.json'), 'utf8')) })
+    writeFileSync(resolve(ROOT, EXT_FIXTURES), out)
+    console.error(`[diff] wrote ${scenarios.length} scenario fixtures to ${EXT_FIXTURES}`)
 }
 
 /** Resolve a typeID to a name across every dataset bucket (for drift reporting). */

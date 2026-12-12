@@ -9,7 +9,8 @@ Three, and the default is only one of them:
 | `generated` (default) | 4 synthetic fits per published ship | 1 720 | `fit-generator.mjs` |
 | `workbench` | 2-3 REAL fits per hull from EVE Workbench | 913 / 328 hulls | `fit-sources.mjs` + `npm run corpus:fetch` |
 | `implants` | every implant SET + ship-affecting booster, drawbacks off AND on | 1 870 | `fit-sources.mjs` |
-| `all` | every corpus in one run | | |
+| `scenarios` | hand-written parity-ext scenarios (`test/parity-ext/scenarios.json`: overheat, system effects, …); `pending` ones skipped | 9 (+3 pending) | `test/parity-ext/scenarios.mjs` |
+| `all` | `generated` + `workbench` + `implants` (not `scenarios` yet) | | |
 
 The generated corpus is assembled by OUR OWN slot/charge predicates, so on its
 own it can only exercise what the engine already believes is fittable. The other
@@ -147,3 +148,10 @@ Signal heuristic: **systematic** diffs (same stat, many ships, similar %) are re
 engine bugs; isolated extreme values (e.g. a single sentinel) are usually the fit.
 Refine `fit-generator.mjs` (module states, drone active counts, weapon sizing) to
 reduce noise as needed.
+
+## Oracle spec extensions (parity-ext)
+
+The oracle spec accepts optional `systemEffectTypeID`, `factorReload`, `commandLinks`, `commandFits`,
+`projectedFits` and the `OVERLOAD` state (= pyfa `OVERHEATED`); absent, its output is byte-identical to
+before (checked on the full `--source=all` corpus). `npm run diff -- --write-ext` regenerates
+`test/parity-ext/fixtures-ext.json`. See `docs/claude/parity.md`, "Parity-ext suite".
