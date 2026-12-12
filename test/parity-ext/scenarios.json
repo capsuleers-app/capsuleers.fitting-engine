@@ -1421,5 +1421,185 @@
     "active": 0
    }
   ]
+ },
+ {
+  "id": "rr-guardian-armor-cap",
+  "note": "Guardian, outgoing armor + cap: Large RAR II active and overheated, Large Ancillary RAR with and without Nanite Repair Paste, Large Remote Cap Transmitter II, 3 of 5 Light Armor Maintenance Bot II active",
+  "shipTypeID": 11987,
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 26914,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "h1",
+    "slotType": "HI",
+    "position": 1,
+    "typeID": 26914,
+    "state": "OVERLOAD"
+   },
+   {
+    "id": "h2",
+    "slotType": "HI",
+    "position": 2,
+    "typeID": 41478,
+    "state": "ACTIVE",
+    "chargeTypeID": 28668
+   },
+   {
+    "id": "h3",
+    "slotType": "HI",
+    "position": 3,
+    "typeID": 41478,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "h4",
+    "slotType": "HI",
+    "position": 4,
+    "typeID": 12102,
+    "state": "ACTIVE"
+   }
+  ],
+  "drones": [
+   {
+    "typeID": 28201,
+    "count": 5,
+    "active": 3
+   }
+  ]
+ },
+ {
+  "id": "rr-basilisk-shield-hull",
+  "note": "Basilisk, outgoing shield + hull: 2 Large RSB II, Large Ancillary RSB with Cap Booster 400, Large Remote Hull Repairer II, Large Remote Cap Transmitter II online (inactive)",
+  "shipTypeID": 11985,
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 3608,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "h1",
+    "slotType": "HI",
+    "position": 1,
+    "typeID": 3608,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "h2",
+    "slotType": "HI",
+    "position": 2,
+    "typeID": 41482,
+    "state": "ACTIVE",
+    "chargeTypeID": 11287
+   },
+   {
+    "id": "h3",
+    "slotType": "HI",
+    "position": 3,
+    "typeID": 3986,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "h4",
+    "slotType": "HI",
+    "position": 4,
+    "typeID": 12102,
+    "state": "ONLINE"
+   }
+  ]
+ },
+ {
+  "id": "rr-zarmazd-mutadaptive-full",
+  "note": "Zarmazd, Heavy Mutadaptive Remote Armor Repairer II at the default spool (1) + Large RAR II",
+  "shipTypeID": 49713,
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 49773,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "h1",
+    "slotType": "HI",
+    "position": 1,
+    "typeID": 26914,
+    "state": "ACTIVE"
+   }
+  ]
+ },
+ {
+  "id": "rr-zarmazd-mutadaptive-spool37",
+  "note": "Zarmazd, Heavy Mutadaptive Remote Armor Repairer II at spoolPercent 0.37 (stepped spool: ceil(1.5*0.37/0.1)=6 cycles) + Large RAR II",
+  "shipTypeID": 49713,
+  "spoolPercent": 0.37,
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 49773,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "h1",
+    "slotType": "HI",
+    "position": 1,
+    "typeID": 26914,
+    "state": "ACTIVE"
+   }
+  ]
+ },
+ {
+  "id": "rr-vexor-logi-drones",
+  "note": "Vexor, repair drones only: Medium Hull Maintenance Bot II 2 of 3 active, Heavy Armor Maintenance Bot II 1 of 2, Light Shield Maintenance Bot II 0 of 2",
+  "shipTypeID": 626,
+  "modules": [],
+  "drones": [
+   {
+    "typeID": 33710,
+    "count": 3,
+    "active": 2
+   },
+   {
+    "typeID": 28197,
+    "count": 2,
+    "active": 1
+   },
+   {
+    "typeID": 28203,
+    "count": 2,
+    "active": 0
+   }
+  ]
+ },
+ {
+  "id": "rr-osprey-hull-bonus-not-on-drones",
+  "note": "Osprey: the hull's remote shield booster amount bonus (pyfa fit.modules only) boosts the Medium RSB II, not the Light Shield Maintenance Bot II that requires the same skill",
+  "shipTypeID": 620,
+  "modules": [
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 3598,
+    "state": "ACTIVE"
+   }
+  ],
+  "drones": [
+   {
+    "typeID": 28203,
+    "count": 2,
+    "active": 2
+   }
+  ]
  }
 ]

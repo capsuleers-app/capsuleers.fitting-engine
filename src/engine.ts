@@ -79,6 +79,7 @@ import { computeCapacitor } from './derived/capacitor'
 import { computeTank } from './derived/tank'
 import { computeOffense, fighterAbilities } from './derived/offense'
 import { computeStructureMeta } from './derived/structure'
+import { droneCountActive, droneRemoteReps, moduleRemoteReps, remoteRepsTotals } from './derived/remoteReps'
 import type {
     ComputedAttribute,
     ComputedFit,
@@ -480,6 +481,7 @@ export function computeFit(
     // ---------- Phase 4: derive stats ----------
     // Snapshots first (ship, modules, drones, fighters), then the derived stats.
     const computedShip = snapshotMap(ship)
+    const spool = opts.spoolPercent ?? 1
     const computedModules: ComputedFit['modules'] = new Map(modules.map(m => [m.id, {
         fitModuleID: m.id,
         typeID: m.typeID,
@@ -488,12 +490,14 @@ export function computeFit(
         attributes: snapshotMap(m),
         effectiveCpu: m.getFinal(ATTR.CPU_USED, 0),
         effectivePower: m.getFinal(ATTR.POWER_USED, 0),
+        remoteReps: moduleRemoteReps(m, dataset, spool),
     }]))
     const computedDrones: ComputedFit['drones'] = new Map(drones.map(d => [d.id, {
         fitDroneID: d.id,
         typeID: d.typeID,
         attributes: snapshotMap(d),
         dps: 0,
+        remoteReps: droneRemoteReps(d, dataset, droneCountActive(fit, d.id)),
     }]))
     const computedFighters: ComputedFit['fighters'] = new Map(fighters.map(f => [f.id, {
         fitFighterID: f.id,
@@ -501,7 +505,10 @@ export function computeFit(
         attributes: snapshotMap(f),
         abilities: [] as Array<{ effectID: number; enabled: boolean; dps: number }>,
     }]))
-    const derived = deriveStats(ctx, dataset, opts.damageProfile ?? null, fit, projectionReports)
+    const derived: DerivedStats = {
+        ...deriveStats(ctx, dataset, opts.damageProfile ?? null, fit, projectionReports),
+        remoteReps: remoteRepsTotals(ctx, fit, spool),
+    }
     // DPS per drone stack = its DRONE breakdown row (pyfa Drone.getDps, active drones).
     for (const b of derived.offense.breakdown) {
         const dr = computedDrones.get(b.sourceID)
@@ -594,7 +601,7 @@ function deriveStats(
     damageProfile: DamageProfile | null,
     fit: Fit,
     projectionReports: ProjectedEffectReport[],
-): DerivedStats {
+): Omit<DerivedStats, 'remoteReps'> {
     const ship = ctx.ship
 
     const slotUsed: Record<SlotType, number> = { HI: 0, MED: 0, LO: 0, RIG: 0, SUBSYSTEM: 0, SERVICE: 0 }

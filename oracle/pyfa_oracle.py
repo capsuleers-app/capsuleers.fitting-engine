@@ -26,6 +26,7 @@ byte-for-byte what it was before they existed):
     "systemEffectTypeID": ..        effect beacon, added as a projected module
                                     the way pyfa's GUI adds one
     "factorReload": false           Fit.factorReload (pyfa's default is False)
+    "spoolPercent": 0.5             spool of the remote repairers (default 1)
     "commandLinks":  [ {"linkType": "shield_all", "strength": 5,
                         "mindlink": false, "active": true} ]
     "commandFits":   [ {"fit": <fit-spec>, "active": true} ]
@@ -405,6 +406,53 @@ def stats(fit):
     }
 
 
+# ---------------------------------------------------------------------------
+# Outgoing remote repairs (SITE-230 PR-1), eos: Fit.getRemoteReps (modules +
+# drones, factorReload as the fit has it) at the spec's "spoolPercent" (default
+# 1, the engine's), plus armor at spool 0 and 1 as outgoingViewFull's tooltip.
+# Per item, summed per type: the remote-repair modules (pyfa's group list in
+# Module.getRepAmountParameters) and the drones that carry a repair amount.
+_RR_MODULE_GROUPS = ("Remote Armor Repairer", "Ancillary Remote Armor Repairer",
+                     "Mutadaptive Remote Armor Repairer", "Remote Hull Repairer",
+                     "Remote Shield Booster", "Ancillary Remote Shield Booster",
+                     "Remote Capacitor Transmitter")
+
+
+def remote_reps_stats(fit, spec):
+    from eos.utils.spoolSupport import SpoolOptions
+    from eos.const import SpoolType
+
+    def opts(x):
+        return SpoolOptions(SpoolType.SPOOL_SCALE, x, True)
+
+    spool = float(spec.get("spoolPercent", 1.0))
+    cur = fit.getRemoteReps(spoolOptions=opts(spool))
+    out = {"shield": _num(cur.shield), "armor": _num(cur.armor), "hull": _num(cur.hull),
+           "capacitor": _num(cur.capacitor),
+           "armorPreSpool": _num(fit.getRemoteReps(spoolOptions=opts(0.0)).armor),
+           "armorFullSpool": _num(fit.getRemoteReps(spoolOptions=opts(1.0)).armor)}
+    by_mod, by_drone = {}, {}
+
+    def add(acc, tid, rr):
+        e = acc.setdefault(str(tid), {"shield": 0.0, "armor": 0.0, "hull": 0.0, "capacitor": 0.0})
+        for k in e:
+            e[k] += _num(getattr(rr, k)) or 0.0
+
+    for m in fit.modules:
+        if not m.isEmpty and m.item.group.name in _RR_MODULE_GROUPS:
+            add(by_mod, m.item.ID, m.getRemoteReps(spoolOptions=opts(spool)))
+    for d in fit.drones:
+        # Read the attributes, not getRepAmountParameters(ignoreState=True): that
+        # caches the amounts for d.amount instead of d.amountActive.
+        if any(d.getModifiedItemAttr(a, 0) for a in ("shieldBonus", "armorDamageAmount", "structureDamageAmount")):
+            add(by_drone, d.item.ID, d.getRemoteReps())
+    if by_mod:
+        out["moduleByType"] = by_mod
+    if by_drone:
+        out["droneByType"] = by_drone
+    return {"remoteReps": out}
+
+
 def main():
     global _CHAR
     _CHAR = Character.getAll5()
@@ -456,6 +504,7 @@ def compute_spec(spec):
         fit, dropped = build_fit(spec)
         linked = link_fits(fit, spec, dropped)
         rec["stats"] = stats(fit)
+        rec["stats"].update(remote_reps_stats(fit, spec))
         rec["ok"] = True
         if dropped:
             rec["dropped"] = dropped

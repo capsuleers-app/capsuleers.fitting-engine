@@ -83,6 +83,11 @@ capacitor, navigation, targeting, fitting, projected, structure).
   penaltyGroup. Superseded for the penalty decision by `stackingPenalised.ts`;
   the honoured-group set lives in `modifierEngine.ts` and honours everything
   EXCEPT `preMul`, which is measured (8 fixture assertions) rather than assumed.
+- `derived/remoteReps.ts` — outgoing RR (pyfa Module/Drone/Fit.getRemoteReps): pyfa's group list, cycle
+  `rawCycleTime` + `moduleReactivationDelay` (factorReload off), stepped spool `spoolupScale` (attrs
+  2797/2796 — not the legacy `applyLegacyMutadaptiveSpool`, which reads 2767 and is inert), absent
+  attribute = SDE default (`attrOr`). Ship Location* modifiers reach drones/fighters only for the effects
+  pyfa extends to them (`locationTargets`), like `fit.modules.filtered*`.
 - `derived/` — stat derivations: `offense.ts`, `ehp.ts`, `tank.ts`,
   `capacitor.ts`, `structure.ts`, `application.ts`. The capacitor sim is a
   faithful port of `eos/capSim.py` (integer cycle times → sane LCM/early-exit;

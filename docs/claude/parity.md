@@ -122,7 +122,7 @@ fit projection, remote reps, mining: SITE-230 plan in `../../docs/claude/pyfa-pa
   written by the oracle, so they are identical to the Go twin's by construction; it refuses when a type
   drifts). Never by hand.
 - `npm run test:pyfa` runs it after the 662 suite and prints its own gate line
-  `Summary ext: N passed, 0 failed.` (794 today: 17 scenarios + 3 pending); the Go twin runs it as
+  `Summary ext: N passed, 0 failed.` (1269 today: 23 scenarios + 3 pending); the Go twin runs it as
   `TestParityExt`. Every schema key is one assertion, harness tolerance (1 % / 0.01).
 - `npm run diff -- --source=scenarios`: the same scenarios against pyfa live; NOT in `--source=all` yet.
 - A diverging scenario does not go in (neither `pending` nor known-diffs): fix the engine in both repos,
@@ -136,6 +136,13 @@ fit projection, remote reps, mining: SITE-230 plan in `../../docs/claude/pyfa-pa
 - Schema: `offense.droneDps` = drones + fighters (like pyfa's `getDroneDps`); per item, summed per type,
   `offense.droneDpsByType.<typeID>`, `offense.fighterAbilityDps.<typeID>.<effectID>` and
   `offense.fighterAbilityEnabled.<typeID>.<effectID>` (= `drones[id].dps`, `fighters[id].abilities`).
+- Outgoing RR (PR-1, `rr-*` scenarios): `remoteReps.{shield,armor,hull,capacitor,armorPreSpool,armorFullSpool}`
+  (Fit.getRemoteReps at the scenario's spool — optional `spoolPercent` key, sent to the oracle and to the
+  engine, default 1 — and at 0/1) and per type `remoteReps.moduleByType.<typeID>.<layer>` / `droneByType`
+  (= `modules[id].remoteReps`, `drones[id].remoteReps`). The oracle emits them for every fit, so
+  `--source=all` compares them too (workbench carries logi and repair drones). Found there: the ship's
+  Location* modifiers reached the drones that require the same skill (hull RR bonus on logistics drones);
+  pyfa applies them to `fit.modules` only, except 7 effects (`locationTargets` in `fitContext.ts`).
 - The oracle spike stays runnable: `echo '{"op":"selftest"}' | (cd .pyfa && PYTHONPATH=.:_oracle_stubs
   .venv/bin/python ../oracle/pyfa_oracle.py)` (multi-fit command/projected/links, batch isolation,
   heat.py `Thermodynamics` and the graph getters imported headless).

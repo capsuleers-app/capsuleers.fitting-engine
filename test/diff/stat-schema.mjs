@@ -66,7 +66,28 @@ export function oursToSchema(c) {
             sensorStrength: tgt.sensorStrength, maxLockedTargets: tgt.maxLockedTargets,
             droneControlRange: (d.drones?.controlRange ?? 0) / 1000 || null,
         },
+        remoteReps: remoteRepsToSchema(c),
     }
+}
+
+/** Outgoing remote reps (pyfa Fit.getRemoteReps at the scenario's spool, 0 and 1) and, summed per type,
+ *  the per-item values (modules[id].remoteReps, drones[id].remoteReps). */
+function remoteRepsToSchema(c) {
+    const rr = c.derived.remoteReps
+    const out = {
+        shield: rr.shield, armor: rr.armor, hull: rr.hull, capacitor: rr.capacitor,
+        armorPreSpool: rr.armorPreSpool, armorFullSpool: rr.armorFullSpool,
+    }
+    const add = (acc, typeID, r) => {
+        const e = acc[typeID] ??= { shield: 0, armor: 0, hull: 0, capacitor: 0 }
+        for (const k of ['shield', 'armor', 'hull', 'capacitor']) e[k] += r[k]
+    }
+    const byModule = {}, byDrone = {}
+    for (const m of c.modules.values()) if (m.remoteReps) add(byModule, m.typeID, m.remoteReps)
+    for (const d of c.drones.values()) if (d.remoteReps) add(byDrone, d.typeID, d.remoteReps)
+    if (Object.keys(byModule).length) out.moduleByType = byModule
+    if (Object.keys(byDrone).length) out.droneByType = byDrone
+    return out
 }
 
 function perItemDps(c) {

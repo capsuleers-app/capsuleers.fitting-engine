@@ -391,6 +391,9 @@ export interface ModuleComputed {
     /** Effective CPU/PG cost (modifiable by Engineering skills). */
     effectiveCpu: number
     effectivePower: number
+    /** Outgoing remote repair per second at the current spool (HP/s, capacitor GJ/s); null when the
+     *  module is not a remote repairer (pyfa Module.getRemoteReps). */
+    remoteReps: RemoteRepRates | null
 }
 
 export interface DroneComputed {
@@ -399,6 +402,9 @@ export interface DroneComputed {
     attributes: Map<number, ComputedAttribute>
     /** DPS contribution from this drone group (per-drone × count). */
     dps: number
+    /** Outgoing remote repair per second of the stack (active drones); null when the drone does not
+     *  repair (pyfa Drone.getRemoteReps). */
+    remoteReps: RemoteRepRates | null
 }
 
 export interface FighterComputed {
@@ -524,6 +530,23 @@ export interface DerivedStats {
      *  values. Each entry is `{ module: Map<attrID, finalValue>,
      *  charge: Map<attrID, finalValue> | null }`. */
     moduleSnapshots: Record<string, ModuleAttrSnapshot>
+    /** Outgoing remote repairs of modules + drones (pyfa Fit.getRemoteReps, "Remote Reps" view). */
+    remoteReps: OutgoingRemoteReps
+}
+
+/** Remote repair per second: shield/armor/hull in HP/s, capacitor in GJ/s (pyfa RRTypes). */
+export interface RemoteRepRates {
+    shield: number
+    armor: number
+    hull: number
+    capacitor: number
+}
+
+/** pyfa Fit.getRemoteReps at the current spool, plus armor at spool 0 and 1 (Mutadaptive), as the
+ *  tooltip of pyfa's "Remote Reps" view. */
+export interface OutgoingRemoteReps extends RemoteRepRates {
+    armorPreSpool: number
+    armorFullSpool: number
 }
 
 export interface ModuleAttrSnapshot {
