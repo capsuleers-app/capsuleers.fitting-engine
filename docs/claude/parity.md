@@ -127,8 +127,10 @@ fit projection, remote reps, mining: SITE-230 plan in `../../docs/claude/pyfa-pa
 - `npm run diff -- --source=scenarios`: the same scenarios against pyfa live; NOT in `--source=all` yet.
 - A diverging scenario does not go in (neither `pending` nor known-diffs): fix the engine in both repos,
   then add it. The three system effects that diverged in PR-0 (C6 Black Hole, Magnetar, Red Giant) are back
-  in since fix/system-effects-parity, which was also checked with a throwaway sweep (36 WH beacons + 37
-  others × 17 fits, schema + touched ship/module/charge/drone/fighter attributes) equal to pyfa.
+  in since fix/system-effects-parity. Throwaway sweep of that fix (36 WH beacons × 17 fits + 37 others × 8
+  fits, 925 cases): 727 equal to pyfa; the rest does not depend on the beacon (already off without one:
+  Manticore bomb DPS, Thanatos fighters, Vexor neut/nos/smartbomb cap) plus the Punisher cap under a C4
+  Pulsar (cycle times rounded here, int()-truncated in pyfa) and 29193/30391, which pyfa cannot project.
 - The oracle spike stays runnable: `echo '{"op":"selftest"}' | (cd .pyfa && PYTHONPATH=.:_oracle_stubs
   .venv/bin/python ../oracle/pyfa_oracle.py)` (multi-fit command/projected/links, batch isolation,
   heat.py `Thermodynamics` and the graph getters imported headless).

@@ -3046,6 +3046,16 @@ const SYSTEM_EFFECT_ROWS: ReadonlyArray<SystemEffectRow> = [
     { effectID: 13098, receiver: 'modules', filter: 'group', filterIDs: [5140], targetAttr: 6543, sourceAttr: 6548, operation: 'ModAdd', penaltyGroup: null }, // rigCryostormOverloadBonus increase systemCryostormOverloadBonus [Rig Synchronizer]
 ]
 
+/** Effects on SDE beacons for which pyfa has no handler in effects.py (so none
+ *  here): 3698 dungeonMaxTargetingRangeShip, 3794 dungeonMaxVelocityModifier,
+ *  3795 dungeonMiningLaserDurationBonus, 3796 dungeonTurretTrackingBonus. */
+export const SYSTEM_EFFECT_NO_PYFA_HANDLER: ReadonlyArray<number> = [3698, 3794, 3795, 3796]
+
+/** The effect has at least one SYSTEM_EFFECT_ROWS entry (beacon coverage audit). */
+export function systemEffectHasRow(effectID: number): boolean {
+    return SYSTEM_EFFECT_ROWS.some(r => r.effectID === effectID)
+}
+
 function systemEffectMatches(row: SystemEffectRow, item: ItemState): boolean {
     switch (row.filter) {
         case 'skill':
@@ -3090,28 +3100,31 @@ export function applyLegacySystemEffect(
                 value,
                 stackingGroup: row.penaltyGroup !== null ? `${row.penaltyGroup}:${row.targetAttr}` : null,
             }
+            // Target without the attribute: pyfa starts from the SDE defaultValue
+            // (__calculateValue), not from 0.
+            const base = ctx.dataset.attributes.get(row.targetAttr)?.defaultValue ?? 0
             switch (row.receiver) {
                 case 'ship':
-                    ctx.ship.addAffliction(row.targetAttr, aff)
+                    ctx.ship.addAffliction(row.targetAttr, aff, base)
                     break
                 case 'modules':
                     for (const m of ctx.modules) {
-                        if (systemEffectMatches(row, m)) m.addAffliction(row.targetAttr, aff)
+                        if (systemEffectMatches(row, m)) m.addAffliction(row.targetAttr, aff, base)
                     }
                     break
                 case 'charges':
                     for (const m of ctx.modules) {
-                        if (m.charge && systemEffectMatches(row, m.charge)) m.charge.addAffliction(row.targetAttr, aff)
+                        if (m.charge && systemEffectMatches(row, m.charge)) m.charge.addAffliction(row.targetAttr, aff, base)
                     }
                     break
                 case 'drones':
                     for (const d of ctx.drones) {
-                        if (systemEffectMatches(row, d)) d.addAffliction(row.targetAttr, aff)
+                        if (systemEffectMatches(row, d)) d.addAffliction(row.targetAttr, aff, base)
                     }
                     break
                 case 'fighters':
                     for (const f of ctx.fighters) {
-                        if (systemEffectMatches(row, f)) f.addAffliction(row.targetAttr, aff)
+                        if (systemEffectMatches(row, f)) f.addAffliction(row.targetAttr, aff, base)
                     }
                     break
             }
