@@ -11,7 +11,7 @@ npm run build            # tsup → dist/ (ESM + CJS + d.ts), entrambi gli entry
 npm run typecheck        # tsc --noEmit (stessa strictness del sito; niente noUncheckedIndexedAccess)
 npm run test:pyfa        # suite fixture Pyfa (662 asserzioni) + parity-ext ("Summary ext:") — IL gate di rilascio
 npm run test:smoke       # smoke base + ./node
-npm run test:drones      # banda droni
+npm run test:drones      # banda droni + calore/RAH a mano (test/heat-rah.ts)
 npm run diff             # harness differenziale vs pyfa headless (--source=generated|workbench|implants|all, --strict)
 npm run diff:setup       # costruisce l'oracle pyfa in .pyfa/ (PYFA_REF=<commit>)
 npm run diff:recalibrate # rigenera known-diffs.mjs + PYFA_REF dopo un bump del pin
@@ -45,5 +45,6 @@ npm run build:data       # SDE CCP → rigenera il bundle data/
 |---|---|---|
 | engine | docs/claude/engine.md | tocchi `src/`: orchestratore, modificatori, stacking, `derived/`, entry point |
 | parità | docs/claude/parity.md | tocchi `test/`, known-diffs, oracle/pin pyfa, workflow di parità |
+| calore / RAH a mano | docs/claude/heat-rah.md | tocchi heat.ts, reactiveHardener.ts o i campi heat*/reactive* (contratto sito) |
 | rilascio | docs/claude/release.md | pubblichi, tocchi CI di release o refresh SDE |
 | marchio | ../../docs/claude/brand.md | tocchi l'emblema |

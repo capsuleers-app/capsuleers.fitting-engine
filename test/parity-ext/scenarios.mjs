@@ -65,6 +65,11 @@ export function scenarioSpec(sc) {
         // Single projected modules (pyfa's "Projected" list), with state, charge and range.
         projected: (sc.projected ?? []).map((p, i) => ({ id: `p${i}`, typeID: p.typeID, state: p.state ?? 'ACTIVE',
             chargeTypeID: p.chargeTypeID ?? undefined, projectionRange: p.projectionRange ?? undefined })),
+        // Modules carry their rack position to the oracle too (heat.py counts the rack position, empty
+        // slots included), so a scenario lists each rack in ascending position. A module's
+        // `reactiveResists` (manual reactive hardener, engine) pairs with `rahPattern` (pyfa's pattern
+        // override, oracle) that pyfa converges to it from.
+        sendPositions: true,
         oracleExtra,
     }
 }

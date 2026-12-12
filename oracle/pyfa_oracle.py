@@ -144,6 +144,13 @@ def build_fit(spec):
             except Exception:
                 pass
 
+    # Rack positions (parity-ext, heat): only when the spec sends `position`. The
+    # GUI's fits are fill()ed, so an empty slot is a dummy that still counts as a
+    # rack position in heat.py's getSlotPos; the gaps get Module.buildEmpty
+    # fillers, and appendIgnoreEmpty keeps HandledModuleList.append from moving a
+    # module into a filler. Without positions the list is exactly as before.
+    positioned = any("position" in mod for mod in spec.get("modules", []))
+    next_pos = {}
     for mod in spec.get("modules", []):
         if not _known(mod["typeID"]):
             _miss(mod["typeID"], "module")
@@ -152,7 +159,25 @@ def build_fit(spec):
             m = Module(_item(mod["typeID"]))
         except Exception:
             continue
-        fit.modules.append(m)
+        if positioned:
+            pos = int(mod["position"])
+            nxt = next_pos.get(m.slot, 0)
+            if pos < nxt:
+                raise ValueError("module positions must ascend within a rack (%s)" % mod)
+            for _ in range(pos - nxt):
+                filler = Module.buildEmpty(m.slot)
+                fit.modules.appendIgnoreEmpty(filler)
+                filler.owner = fit
+            next_pos[m.slot] = pos + 1
+            fit.modules.appendIgnoreEmpty(m)
+        else:
+            fit.modules.append(m)
+        # Reactive hardener pattern override (pyfa Module.reactiveHardenerPatternOverride,
+        # GUI menu "Reactive Hardener Damage Pattern"): "disable" (Do Not Adapt) or
+        # [em, thermal, kinetic, explosive] for a damage pattern of its own.
+        if "rahPattern" in mod:
+            p = mod["rahPattern"]
+            m.reactiveHardenerPatternOverride = p if p == "disable" else DamagePattern(*[float(x) for x in p])
         try:
             m.owner = fit  # wire backref the calc reads (no DB session needed)
         except Exception:
@@ -564,6 +589,60 @@ def bombing_stats(fit):
     return {"bombing": out}
 
 
+_RACK = {1: "LO", 2: "MED", 3: "HI"}
+
+
+def heat_stats(fit):
+    """Time to burnout of every overheated module: `Thermodynamics.calcBurnCycles`
+    of gui/builtinViewColumns/heat.py, run from pyfa's own file (GUI importable),
+    and the seconds the Heat column shows (cycles x (duration or speed)). Keyed by
+    rack and rack position (fit.modules order, empty-slot fillers included, as in
+    getSlotPos), because neighbours make equal modules differ. A module pyfa cannot
+    evaluate (heat.py raises: heatDamage 0, zero damage chance) has no key;
+    `firstBurnoutSeconds` is the smallest of them (our UI aggregate)."""
+    over = [m for m in fit.modules
+            if not m.isEmpty and m.state == FittingModuleState.OVERHEATED and m.slot in _RACK]
+    if not over:
+        return {}
+    th = gui_thermodynamics()(fit)
+    racks = {}
+    first = None
+    for m in over:
+        pos = [x for x in fit.modules if x.slot == m.slot].index(m)
+        try:
+            cycles = th.calcBurnCycles(m)
+        except Exception:
+            continue
+        cycle = (m.getModifiedItemAttr("duration") / 1000) or (m.getModifiedItemAttr("speed") / 1000)
+        seconds = cycles * cycle
+        racks.setdefault(_RACK[m.slot], {})[str(pos)] = {"cycles": cycles, "seconds": seconds}
+        if first is None or seconds < first:
+            first = seconds
+    out = {"heat": racks}
+    if first is not None:
+        out["heat"]["firstBurnoutSeconds"] = first
+    return out
+
+
+def reactive_stats(fit):
+    """Resistances a reactive hardener ends up with (eos/utils/reactiveHardener.py
+    writes the adapted profile onto the module; 'disable' leaves the module's own),
+    in %, summed per type like the other per-item keys."""
+    try:
+        from eos.utils.reactiveHardener import REACTIVE_HARDENER_GROUPS
+    except Exception:
+        return {}
+    by = {}
+    for m in fit.modules:
+        if m.isEmpty or m.item is None or m.item.group.name not in REACTIVE_HARDENER_GROUPS:
+            continue
+        layer = REACTIVE_HARDENER_GROUPS[m.item.group.name]
+        acc = by.setdefault(str(m.item.ID), {"em": 0.0, "thermal": 0.0, "kinetic": 0.0, "explosive": 0.0})
+        for k, dmg in (("em", "Em"), ("thermal", "Thermal"), ("kinetic", "Kinetic"), ("explosive", "Explosive")):
+            acc[k] += (1 - m.getModifiedItemAttr("%s%sDamageResonance" % (layer, dmg))) * 100
+    return {"reactiveHardener": {"byType": by}} if by else {}
+
+
 def main():
     global _CHAR
     _CHAR = Character.getAll5()
@@ -619,6 +698,8 @@ def compute_spec(spec):
         rec["stats"].update(mining_stats(fit))
         rec["stats"].update(bombing_stats(fit))
         rec["stats"].update(incoming_reps_stats(fit))
+        rec["stats"].update(heat_stats(fit))
+        rec["stats"].update(reactive_stats(fit))
         rec["ok"] = True
         if dropped:
             rec["dropped"] = dropped

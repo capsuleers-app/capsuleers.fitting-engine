@@ -79,7 +79,12 @@ const toOurFit = (spec) => ({
 })
 const toOracleSpec = (spec, id) => ({
     id, shipTypeID: spec.shipTypeID,
-    modules: spec.modules.map(m => ({ typeID: m.typeID, state: m.state, chargeTypeID: m.chargeTypeID })),
+    modules: spec.modules.map(m => ({
+        typeID: m.typeID, state: m.state, chargeTypeID: m.chargeTypeID,
+        // parity-ext scenarios only: rack position (heat) and reactive hardener pattern override.
+        ...(spec.sendPositions ? { position: m.position } : {}),
+        ...(m.rahPattern !== undefined ? { rahPattern: m.rahPattern } : {}),
+    })),
     drones: spec.drones, subsystems: spec.subsystems, modeTypeID: spec.modeTypeID,
     fighters: spec.fighters ?? [],
     implants: (spec.implants ?? []).map(im => ({ typeID: im.typeID })),

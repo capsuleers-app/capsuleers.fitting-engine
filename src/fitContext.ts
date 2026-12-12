@@ -278,6 +278,13 @@ export class FitContext {
                 return root ? [root] : []
 
             case 'LocationModifier':
+                // On the ship = the items it holds: pyfa writes every such effect as
+                // fit.modules.filteredItem* on the attribute (Thermodynamics 3196, T3 subsystems/modes and
+                // boosters on heatDamage), NEVER on the hull. Modules without the attribute stay out (pyfa:
+                // 'heatDamage' in mod.item.attributes; a percentage boost of an absent attribute is a no-op).
+                if (root && root === this.ship && modifier.modifiedAttributeID !== undefined) {
+                    return this.modules.filter(m => m.hasAttr(modifier.modifiedAttributeID!))
+                }
                 return root ? [root] : []
 
             case 'LocationGroupModifier': {

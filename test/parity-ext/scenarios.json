@@ -1775,6 +1775,532 @@
   "drones": []
  },
  {
+  "id": "heat-vni-board",
+  "note": "Approved board ft_F4Calore: VNI, 3 Heavy Electron Blaster II + 10MN AB II + MAR II overheated; pyfa Heat column 119/117/119, 15, 20 cycles",
+  "shipTypeID": 17843,
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 3130,
+    "state": "OVERLOAD",
+    "chargeTypeID": 12789
+   },
+   {
+    "id": "h1",
+    "slotType": "HI",
+    "position": 1,
+    "typeID": 3130,
+    "state": "OVERLOAD",
+    "chargeTypeID": 12789
+   },
+   {
+    "id": "h2",
+    "slotType": "HI",
+    "position": 2,
+    "typeID": 3130,
+    "state": "OVERLOAD",
+    "chargeTypeID": 12789
+   },
+   {
+    "id": "h3",
+    "slotType": "HI",
+    "position": 3,
+    "typeID": 13003,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 12058,
+    "state": "OVERLOAD"
+   },
+   {
+    "id": "m1",
+    "slotType": "MED",
+    "position": 1,
+    "typeID": 527,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "m2",
+    "slotType": "MED",
+    "position": 2,
+    "typeID": 448,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "m3",
+    "slotType": "MED",
+    "position": 3,
+    "typeID": 3496,
+    "state": "ONLINE"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 4405,
+    "state": "ONLINE"
+   },
+   {
+    "id": "l1",
+    "slotType": "LO",
+    "position": 1,
+    "typeID": 4405,
+    "state": "ONLINE"
+   },
+   {
+    "id": "l2",
+    "slotType": "LO",
+    "position": 2,
+    "typeID": 4405,
+    "state": "ONLINE"
+   },
+   {
+    "id": "l3",
+    "slotType": "LO",
+    "position": 3,
+    "typeID": 3530,
+    "state": "OVERLOAD"
+   },
+   {
+    "id": "l4",
+    "slotType": "LO",
+    "position": 4,
+    "typeID": 11269,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l5",
+    "slotType": "LO",
+    "position": 5,
+    "typeID": 2048,
+    "state": "ACTIVE"
+   }
+  ],
+  "drones": [
+   {
+    "typeID": 2488,
+    "count": 5,
+    "active": 5
+   }
+  ]
+ },
+ {
+  "id": "heat-vni-gap-offline",
+  "note": "Empty HI slot 1 between two overheated blasters (rack distance 2), offline MAR next to an overheated one, overheated web next to the AB, overheated RAH",
+  "shipTypeID": 17843,
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 3130,
+    "state": "OVERLOAD",
+    "chargeTypeID": 12789
+   },
+   {
+    "id": "h2",
+    "slotType": "HI",
+    "position": 2,
+    "typeID": 3130,
+    "state": "OVERLOAD",
+    "chargeTypeID": 12789
+   },
+   {
+    "id": "h3",
+    "slotType": "HI",
+    "position": 3,
+    "typeID": 13003,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 12058,
+    "state": "OVERLOAD"
+   },
+   {
+    "id": "m1",
+    "slotType": "MED",
+    "position": 1,
+    "typeID": 527,
+    "state": "OVERLOAD"
+   },
+   {
+    "id": "m2",
+    "slotType": "MED",
+    "position": 2,
+    "typeID": 448,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 3530,
+    "state": "OVERLOAD"
+   },
+   {
+    "id": "l1",
+    "slotType": "LO",
+    "position": 1,
+    "typeID": 3530,
+    "state": "OFFLINE"
+   },
+   {
+    "id": "l2",
+    "slotType": "LO",
+    "position": 2,
+    "typeID": 4403,
+    "state": "OVERLOAD"
+   },
+   {
+    "id": "l3",
+    "slotType": "LO",
+    "position": 3,
+    "typeID": 2048,
+    "state": "ACTIVE"
+   }
+  ]
+ },
+ {
+  "id": "rah-manual-15x4-vni",
+  "note": "Manual RAH 15/15/15/15 = pyfa 'Do Not Adapt' (reactiveHardenerPatternOverride 'disable')",
+  "shipTypeID": 17843,
+  "modules": [
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 4403,
+    "state": "ACTIVE",
+    "reactiveResists": {
+     "em": 0.15,
+     "thermal": 0.15,
+     "kinetic": 0.15,
+     "explosive": 0.15
+    },
+    "rahPattern": "disable"
+   },
+   {
+    "id": "l1",
+    "slotType": "LO",
+    "position": 1,
+    "typeID": 2048,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l2",
+    "slotType": "LO",
+    "position": 2,
+    "typeID": 11269,
+    "state": "ACTIVE"
+   }
+  ]
+ },
+ {
+  "id": "rah-manual-thki30-vni",
+  "note": "Manual RAH 0/30/30/0 = pyfa adapting to a thermal+kinetic pattern of its own",
+  "shipTypeID": 17843,
+  "modules": [
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 4403,
+    "state": "ACTIVE",
+    "reactiveResists": {
+     "em": 0,
+     "thermal": 0.3,
+     "kinetic": 0.3,
+     "explosive": 0
+    },
+    "rahPattern": [
+     0,
+     50,
+     50,
+     0
+    ]
+   },
+   {
+    "id": "l1",
+    "slotType": "LO",
+    "position": 1,
+    "typeID": 2048,
+    "state": "ACTIVE"
+   }
+  ]
+ },
+ {
+  "id": "rah-manual-em60-overheated-vni",
+  "note": "Manual RAH 60 EM, overheated = pyfa adapting to an EM-only pattern",
+  "shipTypeID": 17843,
+  "modules": [
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 4403,
+    "state": "OVERLOAD",
+    "reactiveResists": {
+     "em": 0.6,
+     "thermal": 0,
+     "kinetic": 0,
+     "explosive": 0
+    },
+    "rahPattern": [
+     100,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "id": "l1",
+    "slotType": "LO",
+    "position": 1,
+    "typeID": 11269,
+    "state": "ACTIVE"
+   }
+  ]
+ },
+ {
+  "id": "rah-manual-shield-ex60-drake",
+  "note": "Manual True Sansha Reactive Shield Hardener 60 explosive = pyfa adapting to an explosive-only pattern",
+  "shipTypeID": 24698,
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 2410,
+    "state": "ACTIVE",
+    "chargeTypeID": 209
+   },
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 3841,
+    "state": "ONLINE"
+   },
+   {
+    "id": "m1",
+    "slotType": "MED",
+    "position": 1,
+    "typeID": 98817,
+    "state": "ACTIVE",
+    "reactiveResists": {
+     "em": 0,
+     "thermal": 0,
+     "kinetic": 0,
+     "explosive": 0.6
+    },
+    "rahPattern": [
+     0,
+     0,
+     0,
+     100
+    ]
+   },
+   {
+    "id": "m2",
+    "slotType": "MED",
+    "position": 2,
+    "typeID": 2281,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 22291,
+    "state": "ONLINE"
+   }
+  ]
+ },
+ {
+  "id": "heat-tengu-t3c-subsystems",
+  "note": "T3C: heatDamage reduced by the Tengu hull and the Obfuscation Manifold core (LocationModifier on the ship), slot factor with subsystem-granted slots",
+  "shipTypeID": 29984,
+  "subsystems": [
+   {
+    "typeID": 45627
+   },
+   {
+    "typeID": 45590
+   },
+   {
+    "typeID": 45615
+   },
+   {
+    "typeID": 45601
+   }
+  ],
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 2410,
+    "state": "OVERLOAD",
+    "chargeTypeID": 209
+   },
+   {
+    "id": "h1",
+    "slotType": "HI",
+    "position": 1,
+    "typeID": 2410,
+    "state": "OVERLOAD",
+    "chargeTypeID": 209
+   },
+   {
+    "id": "h2",
+    "slotType": "HI",
+    "position": 2,
+    "typeID": 2410,
+    "state": "ACTIVE",
+    "chargeTypeID": 209
+   },
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 12058,
+    "state": "OVERLOAD"
+   },
+   {
+    "id": "m1",
+    "slotType": "MED",
+    "position": 1,
+    "typeID": 3841,
+    "state": "ONLINE"
+   },
+   {
+    "id": "m2",
+    "slotType": "MED",
+    "position": 2,
+    "typeID": 2281,
+    "state": "OVERLOAD"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 22291,
+    "state": "ONLINE"
+   }
+  ]
+ },
+ {
+  "id": "heat-confessor-t3d",
+  "note": "T3D: Confessor hull heatDamage bonus (effect 6008) in Defense mode",
+  "shipTypeID": 34317,
+  "modeTypeID": 34319,
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 3041,
+    "state": "OVERLOAD",
+    "chargeTypeID": 246
+   },
+   {
+    "id": "h1",
+    "slotType": "HI",
+    "position": 1,
+    "typeID": 3041,
+    "state": "OVERLOAD",
+    "chargeTypeID": 246
+   },
+   {
+    "id": "h2",
+    "slotType": "HI",
+    "position": 2,
+    "typeID": 3041,
+    "state": "OVERLOAD",
+    "chargeTypeID": 246
+   },
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 438,
+    "state": "OVERLOAD"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 1183,
+    "state": "OVERLOAD"
+   },
+   {
+    "id": "l1",
+    "slotType": "LO",
+    "position": 1,
+    "typeID": 2364,
+    "state": "ONLINE"
+   }
+  ]
+ },
+ {
+  "id": "heat-rifter-wightstorm-booster",
+  "note": "Wightstorm Sunyata Booster II: thermodynamicsHeatDamage on the fit's modules (effect 3196 at level 1)",
+  "shipTypeID": 587,
+  "boosters": [
+   {
+    "typeID": 98233,
+    "sideEffects": []
+   }
+  ],
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 2889,
+    "state": "OVERLOAD",
+    "chargeTypeID": 185
+   },
+   {
+    "id": "h1",
+    "slotType": "HI",
+    "position": 1,
+    "typeID": 2889,
+    "state": "OVERLOAD",
+    "chargeTypeID": 185
+   },
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 438,
+    "state": "OVERLOAD"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 1183,
+    "state": "OVERLOAD"
+   },
+   {
+    "id": "l1",
+    "slotType": "LO",
+    "position": 1,
+    "typeID": 519,
+    "state": "ONLINE"
+   }
+  ]
+ },
+ {
   "id": "cmd-link-all-stiletto",
   "note": "Stiletto (MWD, scram, web) with the generic 'all' link at strength 0, no mindlink",
   "shipTypeID": 11198,

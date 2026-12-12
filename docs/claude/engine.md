@@ -100,6 +100,11 @@ capacitor, navigation, targeting, fitting, projected, structure).
   in pyfa a boost to the drones' miningAmount, in the SDE to the character's attribute 428).
   `derived/bombing.ts` — pyfa's Bombing view (GUI code): bombs per damage type and Covert Ops 0..5,
   Red Giant beacons.
+- `derived/heat.ts` — time to burnout of overheated modules (pyfa Thermodynamics, heat.py, GUI code): rack
+  position from `FitModule.position`, `heatDamage` from the ship's LocationModifiers (they reach the
+  modules, never the hull: Thermodynamics 3196 & co.). `reactiveHardener.ts`: manual RAH/RSH
+  (`FitModule.reactiveResists`, final step of pyfa's 'disable' branch) and `reactiveHardenerResult`.
+  Site contract: docs/claude/heat-rah.md.
 - `derived/` — stat derivations: `offense.ts`, `ehp.ts`, `tank.ts`,
   `capacitor.ts`, `structure.ts`, `application.ts`. The capacitor sim is a
   faithful port of `eos/capSim.py` (integer cycle times → sane LCM/early-exit;

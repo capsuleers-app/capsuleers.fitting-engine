@@ -28,6 +28,8 @@ import type {
     FitSubsystem,
     ModifierAffliction,
     ModuleState,
+    ReactiveHardenerState,
+    Resistances,
     SdeEffect,
     SdeType,
     SlotType,
@@ -89,6 +91,11 @@ export class ItemState {
     /** "fit:<i>" when the item belongs to projectedFits[i] (afflictions 'projected' "fit:<i>:<id>");
      *  empty for the fit's own items and the single projected sources. */
     projectedFrom = ''
+
+    /** Reactive hardeners (reactiveHardener.ts): the fit's manual resists and what the module ends up
+     *  with after applyLegacyRAH. */
+    reactiveResists: Resistances | null = null
+    reactive: ReactiveHardenerState | null = null
 
     constructor(init: ItemStateInit) {
         this.kind = init.kind
@@ -330,7 +337,7 @@ export function makeModuleState(fm: FitModule, type: SdeType, chargeType?: SdeTy
     if (chargeType) {
         charge = new ItemState({ kind: 'charge', id: `${fm.id}:charge`, type: chargeType })
     }
-    return new ItemState({
+    const st = new ItemState({
         kind: 'module',
         id: fm.id,
         type,
@@ -338,6 +345,8 @@ export function makeModuleState(fm: FitModule, type: SdeType, chargeType?: SdeTy
         charge,
         attributeOverrides: fm.mutator?.attributes,
     })
+    st.reactiveResists = fm.reactiveResists ?? null
+    return st
 }
 
 export function makeDroneState(fd: FitDrone, type: SdeType): ItemState {
