@@ -766,6 +766,230 @@
   "systemEffectTypeID": 30882
  },
  {
+  "id": "sys-c6-blackhole-rifter",
+  "note": "Rifter with 1MN Afterburner II in a C6 Black Hole",
+  "shipTypeID": 587,
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 2889,
+    "state": "ACTIVE",
+    "chargeTypeID": 21898
+   },
+   {
+    "id": "h1",
+    "slotType": "HI",
+    "position": 1,
+    "typeID": 2889,
+    "state": "ACTIVE",
+    "chargeTypeID": 21898
+   },
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 438,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 2048,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l1",
+    "slotType": "LO",
+    "position": 1,
+    "typeID": 1183,
+    "state": "ACTIVE"
+   }
+  ],
+  "systemEffectTypeID": 30854
+ },
+ {
+  "id": "sys-c6-magnetar-hurricane",
+  "note": "Hurricane, autocannons, MWD, gyros in a C6 Magnetar",
+  "shipTypeID": 24702,
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 2897,
+    "state": "ACTIVE",
+    "chargeTypeID": 21896
+   },
+   {
+    "id": "h1",
+    "slotType": "HI",
+    "position": 1,
+    "typeID": 2897,
+    "state": "ACTIVE",
+    "chargeTypeID": 21896
+   },
+   {
+    "id": "h2",
+    "slotType": "HI",
+    "position": 2,
+    "typeID": 2897,
+    "state": "ACTIVE",
+    "chargeTypeID": 21896
+   },
+   {
+    "id": "h3",
+    "slotType": "HI",
+    "position": 3,
+    "typeID": 2897,
+    "state": "ACTIVE",
+    "chargeTypeID": 21896
+   },
+   {
+    "id": "h4",
+    "slotType": "HI",
+    "position": 4,
+    "typeID": 2897,
+    "state": "ACTIVE",
+    "chargeTypeID": 21896
+   },
+   {
+    "id": "h5",
+    "slotType": "HI",
+    "position": 5,
+    "typeID": 2897,
+    "state": "ACTIVE",
+    "chargeTypeID": 21896
+   },
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 12076,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "m1",
+    "slotType": "MED",
+    "position": 1,
+    "typeID": 3841,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "m2",
+    "slotType": "MED",
+    "position": 2,
+    "typeID": 527,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 519,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l1",
+    "slotType": "LO",
+    "position": 1,
+    "typeID": 519,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l2",
+    "slotType": "LO",
+    "position": 2,
+    "typeID": 2048,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l3",
+    "slotType": "LO",
+    "position": 3,
+    "typeID": 20353,
+    "state": "ACTIVE"
+   }
+  ],
+  "systemEffectTypeID": 30864
+ },
+ {
+  "id": "sys-c6-redgiant-punisher",
+  "note": "Punisher overloaded (lasers, AB, heat sink, repairer) in a C6 Red Giant",
+  "shipTypeID": 597,
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 3041,
+    "state": "OVERLOAD",
+    "chargeTypeID": 23071
+   },
+   {
+    "id": "h1",
+    "slotType": "HI",
+    "position": 1,
+    "typeID": 3041,
+    "state": "OVERLOAD",
+    "chargeTypeID": 23071
+   },
+   {
+    "id": "h2",
+    "slotType": "HI",
+    "position": 2,
+    "typeID": 3041,
+    "state": "OVERLOAD",
+    "chargeTypeID": 23071
+   },
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 438,
+    "state": "OVERLOAD"
+   },
+   {
+    "id": "m1",
+    "slotType": "MED",
+    "position": 1,
+    "typeID": 3244,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 2364,
+    "state": "OVERLOAD"
+   },
+   {
+    "id": "l1",
+    "slotType": "LO",
+    "position": 1,
+    "typeID": 2364,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l2",
+    "slotType": "LO",
+    "position": 2,
+    "typeID": 1183,
+    "state": "OVERLOAD"
+   },
+   {
+    "id": "l3",
+    "slotType": "LO",
+    "position": 3,
+    "typeID": 2048,
+    "state": "ACTIVE"
+   }
+  ],
+  "systemEffectTypeID": 30874
+ },
+ {
   "id": "cmd-fit-claymore-rifter",
   "note": "Rifter boosted by a Claymore (Shield Harmonizing + Evasive Maneuvers)",
   "shipTypeID": 587,

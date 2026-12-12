@@ -22,7 +22,8 @@ capacitor, navigation, targeting, fitting, projected, structure).
 
 ## Source architecture (`src/`)
 
-- `engine.ts` — `computeFit` orchestrator: applies skills → ship → subsystems →
+- `engine.ts` — `computeFit` orchestrator: applies the system effect (beacon, pyfa runTime 'early': before
+  whatever reads the attributes it touches, e.g. Red Giant overload*) → skills → ship → subsystems →
   implants/boosters (peer, then outgoing) → modules' `earliest` pass → charges
   (BEFORE their parent module, so scripts/crystals land first) → modules →
   drones → fighters → mode → legacy handlers → derive stats. Reads are EAGER
@@ -37,7 +38,10 @@ capacitor, navigation, targeting, fitting, projected, structure).
   covered by the Overload cases of `test/smoke-node.mjs`.
 - `modifierEngine.ts` — the dispatcher. `applySourceItem` + `applyOneModifier`
   for SDE `modifierInfo`, ~85 `applyLegacy*` hardcoded handlers, plus the
-  scaling/stacking decision tables:
+  scaling/stacking decision tables. Beacons: `SYSTEM_EFFECT_ROWS` = per-effectID port of pyfa's handlers
+  (receiver, requiresSkill/group/has-attr filter, op, penaltyGroup; the Go twin tests it against the
+  generated stacking registry). AB/MWD velocity: group `postMul:37` like pyfa 6730/6731 (penalised with
+  the Black Hole ×2). Tables:
   - `SHIP_BONUS_SCALING_SKILL` (attr → racial/role skill; per-level hull bonuses
     scale by that skill at the ship-side reader).
   - `SHIP_ROLE_BONUS_ATTRS` (full-value FLAT role/AT/industrial/rookie bonuses —

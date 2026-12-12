@@ -122,11 +122,13 @@ fit projection, remote reps, mining: SITE-230 plan in `../../docs/claude/pyfa-pa
   written by the oracle, so they are identical to the Go twin's by construction; it refuses when a type
   drifts). Never by hand.
 - `npm run test:pyfa` runs it after the 662 suite and prints its own gate line
-  `Summary ext: N passed, 0 failed.` (396 today: 9 scenarios + 3 pending); the Go twin runs it as
+  `Summary ext: N passed, 0 failed.` (528 today: 12 scenarios + 3 pending); the Go twin runs it as
   `TestParityExt`. Every schema key is one assertion, harness tolerance (1 % / 0.01).
 - `npm run diff -- --source=scenarios`: the same scenarios against pyfa live; NOT in `--source=all` yet.
 - A diverging scenario does not go in (neither `pending` nor known-diffs): fix the engine in both repos,
-  then add it. As of 2026-12-12 three system effects diverge and stay out (SITE-230 plan, PR-0 outcome).
+  then add it. The three system effects that diverged in PR-0 (C6 Black Hole, Magnetar, Red Giant) are back
+  in since fix/system-effects-parity, which was also checked with a throwaway sweep (36 WH beacons + 37
+  others × 17 fits, schema + touched ship/module/charge/drone/fighter attributes) equal to pyfa.
 - The oracle spike stays runnable: `echo '{"op":"selftest"}' | (cd .pyfa && PYTHONPATH=.:_oracle_stubs
   .venv/bin/python ../oracle/pyfa_oracle.py)` (multi-fit command/projected/links, batch isolation,
   heat.py `Thermodynamics` and the graph getters imported headless).

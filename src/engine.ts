@@ -248,6 +248,10 @@ export function computeFit(
     // commits its modifications; later phases see the partially-modified
     // state when reading source attribute values (intentional — implants
     // boosting CPU should boost a CPU value already augmented by skills).
+    // System effects (beacon) first: pyfa runs them at runTime 'early', ahead
+    // of the 'normal' skill/ship/module effects that read the attributes they
+    // modify (e.g. Red Giant overload* bonuses read by the overheat effects).
+    applyLegacySystemEffect(ctx, opts.systemEffectTypeID ?? null)
     applySkills(ctx, dataset)
     applySourceItem(ship, ctx, dataset)
     for (const s of subsystems) applySourceItem(s, ctx, dataset)
@@ -356,7 +360,6 @@ export function computeFit(
     applyLegacyMutadaptiveSpool(ctx, opts.spoolPercent ?? 1)
     applyLegacyDisintegratorSpool(ctx, opts.disintegratorSpoolPercent ?? 1)
     applyLegacyFighterAbilities(ctx)
-    applyLegacySystemEffect(ctx, opts.systemEffectTypeID ?? null)
     // RAH adaptation runs LAST (Pyfa uses runtime='late' for this) so its
     // damage-weighted resonance read sees the fully-modified ship state
     // (post-skills, post-modules, post-membranes). Without a damage
