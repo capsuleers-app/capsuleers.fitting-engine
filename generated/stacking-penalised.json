@@ -1,6 +1,6 @@
 {
-  "pyfaAttributeBoostCalls": 2862,
-  "penalisedCalls": 425,
+  "pyfaAttributeBoostCalls": 2882,
+  "penalisedCalls": 424,
   "receiverQualifiedKeys": 6,
   "effects": [
     [89, ["51#default"]],
@@ -300,12 +300,11 @@
     [13010, ["64#default"]],
     [13015, ["552#default"]],
     [13020, ["6530#default"]],
-    [13048, ["37#default"]],
-    [13049, ["68#default"]],
-    [13050, ["37#default"]],
+    [13050, ["20#default"]],
     [13070, ["64#default"]],
     [13071, ["64#default"]],
     [13072, ["64#default"]],
-    [13073, ["*#default"]]
+    [13073, ["*#default"]],
+    [13096, ["*#preMul"]]
   ]
 }

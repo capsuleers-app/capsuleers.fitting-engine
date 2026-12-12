@@ -288,6 +288,10 @@ npm run diff -- --source=all   # must exit 0 on every corpus
    or **hardcoded** (empty `modifierInfo` → needs an `applyLegacy*` handler).
 3. For hardcoded: mirror pyfa's `class Effect<N>(BaseEffect)` handler (porting
    pyfa code is allowed — this package is GPL like pyfa). Register the ID.
+   When the handler only calls a helper effects.py imports (e.g.
+   `applyReactiveHardener` in `eos/utils/reactiveHardener.py`, shared by 4928 and
+   13096), port the helper: `stacking:build` reads the helper's body for its
+   penalty flags, one level deep.
 4. Add a fixture (§4) covering the mechanic.
 5. `npm run build && npm run test:pyfa && npm run diff && npm run audit:coverage`.
 6. `npm run drift:update` to advance the snapshot.

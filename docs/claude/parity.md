@@ -68,6 +68,22 @@ staticdata. Not a `known-diffs` entry. Since then the harness also declares
 **attribute drift** (below): the run reads 4497/4503 with 0 unexpected diffs and
 6 fits skipped as SDE drift (97955: cpu, maxRange, speedFactor; 98845 absent).
 
+At SDE 3820848 (2026-12-11) with pin `42df937` (= pyfa master, staticdata client
+3798390, which carries 97955 at 16 CPU and 98845) `--source=all` reads 4537/4538,
+0 unexpected, `known-diffs` still empty, the same in the Go twin. The one fit
+skipped is real staticdata lag again: CCP added `rigSetTrueSanshaModule` (6373)
+to 98828 True Sansha Large Shield Extender after pyfa's snapshot (Bustard `mixed`).
+It clears when pyfa next refreshes its staticdata; not a `known-diffs` entry.
+With the previous bundle (3787317) the same pin skipped 11 fits instead
+(Perseverance rebalanced in 3798390). The pin also brought the Reactive Shield
+Hardener (effect 13096, True Sansha 98817): pyfa runs it and the armor RAH (4928)
+through one helper, `eos/utils/reactiveHardener.py`, ported as `applyLegacyRAH`
+over both layers, including pyfa's `round(avg, 3)` of the averaged profile
+(without it a looping profile, e.g. RSH + EM + Multispectrum hardeners, read
+~0.02 pp of shield resist off the oracle). No generated fit carries 98817, so it
+was checked ad hoc: 42 fits (6 hulls × 7 combinations with DCU, hardeners, two
+RSH, offline, RAH) equal pyfa at 1e-4 in both repos.
+
 **Attribute drift** (same rule in the Go twin, `tools/diff/drift.go`;
 here `test/diff/attr-drift.mjs`, oracle op `attrs`): for every type of a compared
 fit that the pinned pyfa knows, every attribute of OUR bundle's type (what the

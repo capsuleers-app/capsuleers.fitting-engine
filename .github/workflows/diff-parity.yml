@@ -39,7 +39,7 @@ concurrency:
 
 env:
   # Pin pyfa to the commit the known-diffs registry was calibrated against.
-  PYFA_REF: b79cd902b0bfa56a43cc5c08b6266fa842f25e85
+  PYFA_REF: 42df937597d87c5a63dafae943c8d2b96846893d
 
 jobs:
   diff:

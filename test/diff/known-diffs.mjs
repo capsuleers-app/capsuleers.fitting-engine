@@ -9,7 +9,7 @@
  * pyfa-specific anomaly. Each entry is annotated with its ROOT CAUSE — it is NOT
  * a place to hide real bugs.
  *
- * Calibrated against pyfa commit: b79cd902b0bfa56a43cc5c08b6266fa842f25e85
+ * Calibrated against pyfa commit: 42df937597d87c5a63dafae943c8d2b96846893d
  * (kept in lock-step with PYFA_REF in .github/workflows/diff-parity.yml.)
  *
  * Matching is by (ship, fitType, statKey). A matched diff is ACCEPTED and does

@@ -164,14 +164,43 @@ function exemptContexts(body) {
     return [...names].sort()
 }
 
-function classify(src) {
+/**
+ * Bodies of the module-level pyfa helpers effects.py imports (`from eos.X import
+ * f, g`), by function name. Since 42df937 the two reactive hardeners are one
+ * line each, `applyReactiveHardener(fit, module, 'armor' | 'shield')`, and the
+ * penalised `fit.ship.multiplyItemAttr(..., penaltyGroup='preMul')` lives in
+ * eos/utils/reactiveHardener.py: reading effects.py alone dropped Effect4928
+ * from the registry and never saw Effect13096. A handler that calls a helper
+ * is analysed with the helper's body appended (one level, as pyfa writes them).
+ */
+async function importedHelpers(src) {
+    const helpers = new Map()
+    for (const m of src.matchAll(/^from (eos(?:\.\w+)+) import (.+)$/gm)) {
+        const file = path.join(ROOT, '.pyfa', ...m[1].split('.')) + '.py'
+        if (!existsSync(file)) continue
+        const mod = await readFile(file, 'utf8')
+        for (const name of m[2].split(',').map(n => n.trim()).filter(Boolean)) {
+            const def = new RegExp(`^def ${name}\\(`, 'm').exec(mod)
+            if (!def) continue
+            const rest = mod.slice(def.index)
+            const end = /\n(?=\S)/.exec(rest.slice(1))
+            helpers.set(name, end ? rest.slice(0, end.index + 1) : rest)
+        }
+    }
+    return helpers
+}
+
+function classify(src, helpers = new Map()) {
     const parts = src.split(/\nclass (Effect\d+)\(BaseEffect\):/)
     /** @type {Map<number, Map<string, Set<{recv:string,pen:boolean}>>>} */
     const perEffect = new Map()
     let calls = 0, penalisedCalls = 0
     for (let i = 1; i < parts.length; i += 2) {
         const id = Number(parts[i].slice('Effect'.length))
-        const body = parts[i + 1] ?? ''
+        let body = parts[i + 1] ?? ''
+        for (const [name, helperBody] of helpers) {
+            if (new RegExp(`\\b${name}\\(`).test(body)) body += '\n' + helperBody
+        }
         const exempt = exemptContexts(body)
         CALL_RE.lastIndex = 0
         let m
@@ -264,7 +293,7 @@ async function analyse() {
     }
     const src = await readFile(EFFECTS_PY, 'utf8')
     const attrIds = await attributeIds()
-    const { perEffect, calls, penalisedCalls } = classify(src)
+    const { perEffect, calls, penalisedCalls } = classify(src, await importedHelpers(src))
     const { registry, ambiguous, unresolved } = toRegistry(perEffect, attrIds)
     // Cross-check every key against the SDE: a penalty pinned to an attribute
     // the effect doesn't modify means pyfa's handler and the SDE effect have
