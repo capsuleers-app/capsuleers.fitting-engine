@@ -12,7 +12,7 @@
  */
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { scenarioSpec, scenarioToOurFit } from './scenarios.mjs'
+import { ourOptions, scenarioSpec, scenarioToOurFit } from './scenarios.mjs'
 
 export const GRAPH_SCENARIOS = 'test/parity-ext/graph-scenarios.json'
 export const GRAPH_FIXTURES = 'test/parity-ext/fixtures-graphs.json'
@@ -57,8 +57,7 @@ export function runParityGraphs({ root, computeGraph, dataset, skillProfile, dam
             if (!exp) { fail('no fixture — regenerate with `npm run diff -- --write-graphs`'); continue }
             let out
             try {
-                out = computeGraph(scenarioToOurFit(spec), dataset,
-                    { skillProfile, damageProfile, systemEffectTypeID: spec.systemEffectTypeID ?? null }, r.request)
+                out = computeGraph(scenarioToOurFit(spec), dataset, ourOptions(spec, skillProfile, damageProfile), r.request)
             } catch (e) {
                 fail(e.message); continue
             }

@@ -1180,5 +1180,158 @@
     }
    }
   ]
+ },
+ {
+  "id": "g-stiletto-prj-curse",
+  "note": "Stiletto with MWD and scram on under a projected Curse (2 Medium Energy Neutralizer II + Medium Energy Nosferatu II) at 10 km: the capacitor simulation of the graph carries the incoming drains (pyfa Fit.addDrain, getCapSimData)",
+  "shipTypeID": 11198,
+  "modules": [
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 440,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "m1",
+    "slotType": "MED",
+    "position": 1,
+    "typeID": 448,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 2048,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 2404,
+    "state": "ACTIVE",
+    "chargeTypeID": 210
+   }
+  ],
+  "projectedFits": [
+   {
+    "fit": {
+     "shipTypeID": 20125,
+     "modules": [
+      {
+       "id": "h0",
+       "slotType": "HI",
+       "position": 0,
+       "typeID": 12267,
+       "state": "ACTIVE"
+      },
+      {
+       "id": "h1",
+       "slotType": "HI",
+       "position": 1,
+       "typeID": 12267,
+       "state": "ACTIVE"
+      },
+      {
+       "id": "h2",
+       "slotType": "HI",
+       "position": 2,
+       "typeID": 12259,
+       "state": "ACTIVE"
+      }
+     ]
+    },
+    "amount": 1,
+    "projectionRange": 10000,
+    "active": true
+   }
+  ],
+  "requests": [
+   {
+    "id": "cap-time-sim",
+    "request": {
+     "graph": "capacitor",
+     "x": "time",
+     "y": "capAmount",
+     "range": [
+      0,
+      120
+     ]
+    }
+   },
+   {
+    "id": "cap-time-sim-half",
+    "request": {
+     "graph": "capacitor",
+     "x": "time",
+     "y": "capAmount",
+     "range": [
+      0,
+      120
+     ],
+     "params": {
+      "capAmountT0": 150
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "g-vexor-neut-nos-capital-neut",
+  "note": "Vexor with its own Medium Energy Neutralizer II and Medium Energy Nosferatu II (the local nos fills its cap) under a single projected Capital Energy Neutralizer II: local and incoming drains in the graph's capacitor simulation",
+  "shipTypeID": 626,
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 12267,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "h1",
+    "slotType": "HI",
+    "position": 1,
+    "typeID": 12259,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 440,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 3530,
+    "state": "ACTIVE"
+   }
+  ],
+  "projected": [
+   {
+    "typeID": 40662,
+    "state": "ACTIVE"
+   }
+  ],
+  "requests": [
+   {
+    "id": "cap-time-sim",
+    "request": {
+     "graph": "capacitor",
+     "x": "time",
+     "y": "capAmount",
+     "range": [
+      0,
+      300
+     ]
+    }
+   }
+  ]
  }
 ]

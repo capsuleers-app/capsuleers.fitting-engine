@@ -51,9 +51,11 @@ Risposta: `{ graph, x, y, series: [{ key, kind, typeID, chargeTypeID, count, sou
   bundle npm (`bundle.LoadBundledDataset` / `LoadDatasetDir`), quindi riceve `radius` con la versione che
   lo introduce.
 - Non coperti (punti aperti rispetto alle tavole `.redesign/preview/ft_F3Grafico*`):
-  - "Neut nemici" sul capacitore: la simulazione non include i drain proiettati (gli `extraDrains` di pyfa);
   - interruttore "Ricarica" del danno: il getter di pyfa usa sempre il reload. Le firme di riferimento del
     lock (frig 40 m, cruiser 130 m) sono costanti del client.
+- Proiezioni: `computeGraph` prende le stesse opzioni di `computeFit` (`projected`, `projectedFits`, comandi).
+  La curva del capacitore include i drain in arrivo (neut/nos/transmitter, `Fit.addDrain` di pyfa, come in
+  `getCapSimData`): scenari `g-stiletto-prj-curse`, `g-vexor-neut-nos-capital-neut`.
 - Limiti: un grafico per richiesta; il sito può fare cache per hash del corpo; errori = asse non supportato.
 
 ## Parità
@@ -65,10 +67,10 @@ L'oracolo esegue i getter veri di pyfa (op `graph-fixtures`) con GraphSettings e
   quindi una deriva di valore si vede anche come «N points».
 - Rigenerazione: `go run ./tools/diff -write-graphs` | `npm run diff -- --write-graphs`. Va fatta anche a
   ogni spostamento del pin.
-- `TestParityGraphsRadius` (solo Go) inietta il raggio dei tipi degli scenari e pretende 44/0 già oggi.
+- `TestParityGraphsRadius` (solo Go) inietta il raggio dei tipi degli scenari e pretende 47/0 già oggi.
 - `pending-data` = una risposta con `dataGaps`. È ammesso solo finché il dataset non ha `radius`; poi il
-  test fallisce. Rilascio del 12/12: il TS porta `radius` nel bundle (44/44); il Go ne resta privo fino al
-  `tools/syncdata` dalla versione npm che lo contiene (38 passati + 6 pending-data, tutti missili/angolo).
+  test fallisce. Rilascio del 12/12: il TS porta `radius` nel bundle (47/47); il Go ne resta privo fino al
+  `tools/syncdata` dalla versione npm che lo contiene (41 passati + 6 pending-data, tutti missili/angolo).
 - Scostamenti da pyfa seguiti nei getter, non nel motore:
   - `getModifiedItemAttr` su attributi che il type non ha parte dal `defaultValue` (falloff del
     disintegratore: pyfa 1,25 m, motore 0);

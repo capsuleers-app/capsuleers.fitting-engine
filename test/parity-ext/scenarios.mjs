@@ -76,7 +76,13 @@ export function scenarioSpec(sc) {
 
 /** The engine side of every comparison (harness and ext suite): All-V, Uniform, the spec's options. */
 export function computeOurs(computeFit, dataset, ourFit, spec, skillProfile, damageProfile) {
-    const c = computeFit(ourFit, dataset, { skillProfile, damageProfile, systemEffectTypeID: spec.systemEffectTypeID ?? null,
+    return flatten(oursToSchema(computeFit(ourFit, dataset, ourOptions(spec, skillProfile, damageProfile))))
+}
+
+/** ComputeFitOptions of a scenario (computeOurs and the graph suite: a graph of a fit under projections
+ *  sees them like pyfa, whose graph_spec builds the fit with build_fit + link_fits). */
+export function ourOptions(spec, skillProfile, damageProfile) {
+    return { skillProfile, damageProfile, systemEffectTypeID: spec.systemEffectTypeID ?? null,
         ...(spec.spoolPercent !== undefined ? { spoolPercent: spec.spoolPercent } : {}),
         ...(spec.commandLinks?.length ? { commandLinks: spec.commandLinks } : {}),
         // skillProfile absent: the engine's default for nested fits (All V, like the oracle).
@@ -85,8 +91,7 @@ export function computeOurs(computeFit, dataset, ourFit, spec, skillProfile, dam
         ...(spec.projectedFits?.length ? { projectedFits: spec.projectedFits.map(p => ({
             fit: scenarioToOurFit(nestedFitSpec(p.fit)), amount: p.amount ?? 1,
             projectionRange: p.projectionRange ?? undefined, active: p.active ?? true })) } : {}),
-        ...(spec.projected?.length ? { projected: spec.projected } : {}) })
-    return flatten(oursToSchema(c))
+        ...(spec.projected?.length ? { projected: spec.projected } : {}) }
 }
 
 /** run-diff's toOurFit, for the ext suite (same mapping). */
