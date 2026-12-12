@@ -872,7 +872,8 @@ export function computeDamage(res: GraphResult, st: AppliedFit, fit: Fit, ds: Fi
         if (t.signatureRadius !== null && t.signatureRadius !== undefined && t.signatureRadius !== -1) c.tgtSig = t.signatureRadius
         c.tgtMaxSpeed = t.maxVelocity ?? 0
         c.tgtRadius = t.radius ?? 0
-        c.resists = [t.resists.em, t.resists.thermal, t.resists.kinetic, t.resists.explosive]
+        const r = t.resists
+        c.resists = [r?.em ?? 0, r?.thermal ?? 0, r?.kinetic ?? 0, r?.explosive ?? 0]
     }
     c.collectDealers(res)
     if (c.applyProj) c.collectProjected()

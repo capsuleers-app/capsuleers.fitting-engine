@@ -36,15 +36,24 @@ Corpo: lo stesso di `/api/fit/compute` (fit, skill, profilo di danno, proiezioni
 Risposta: `{ graph, x, y, series: [{ key, kind, typeID, chargeTypeID, count, sourceIDs, xs, ys }], markers:
 [{ key, series, x }], unsupported: [id…], dataGaps: […] }`.
 - Unità base: s, m, m/s, GJ, HP, kg, gradi. La conversione in km, AU o % la fa il client. Un `ys` non finito
-  vale `null` (lockTime con firma 0).
+  vale `null` (lockTime con firma 0; torrette con `tgtSigRad` 0, dove pyfa va in ZeroDivisionError).
+- Serializzazione: Go solo con `fitengine.EncodeJSON` (NaN/Inf → null, nomi come JSON.stringify; il
+  `encoding/json` rifiuta NaN), TS `JSON.stringify`. `TestGraphEncodeJSON` fissa la forma.
 - `series[0]` è sempre `total`, l'unica curva confrontata con pyfa. Nel danno seguono le curve per gruppo
   di armi: `key` = id della prima sorgente, `kind` TURRET|MISSILE|SMARTBOMB|DRONE. Le curve per gruppo
   hanno gli stessi `xs` della totale, salvo l'asse `time`, dove ognuna ha i suoi scalini.
-- `target.signatureRadius` null = infinito. `radius` e `hp` mancano nei preset `TARGET_PROFILE_PRESETS`:
+- `target` assente nel danno = firma infinita, bersaglio fermo, resistenze 0 (pyfa vuole sempre un
+  bersaglio: fuori parità). `target.signatureRadius` null = infinito. `radius` e `hp` mancano nei preset `TARGET_PROFILE_PRESETS`:
   il sito li deve aggiungere (radius serve all'angolare e ai droni). Le resistenze contano solo con
   `ignoreResists: false`.
 - `dataGaps: ["radius"]`: il bundle non porta ancora il raggio dei type, quindi la curva è approssimata
-  (raggio letto come 0). Va mostrato all'utente o va nascosta la curva.
+  (raggio letto come 0). Va mostrato all'utente o va nascosta la curva. Il sito carica il dataset dal
+  bundle npm (`bundle.LoadBundledDataset` / `LoadDatasetDir`), quindi riceve `radius` con la versione che
+  lo introduce.
+- Non coperti (punti aperti rispetto alle tavole `.redesign/preview/ft_F3Grafico*`):
+  - "Neut nemici" sul capacitore: la simulazione non include i drain proiettati (gli `extraDrains` di pyfa);
+  - interruttore "Ricarica" del danno: il getter di pyfa usa sempre il reload. Le firme di riferimento del
+    lock (frig 40 m, cruiser 130 m) sono costanti del client.
 - Limiti: un grafico per richiesta; il sito può fare cache per hash del corpo; errori = asse non supportato.
 
 ## Parità
@@ -56,6 +65,7 @@ L'oracolo esegue i getter veri di pyfa (op `graph-fixtures`) con GraphSettings e
   quindi una deriva di valore si vede anche come «N points».
 - Rigenerazione: `go run ./tools/diff -write-graphs` | `npm run diff -- --write-graphs`. Va fatta anche a
   ogni spostamento del pin.
+- `TestParityGraphsRadius` (solo Go) inietta il raggio dei tipi degli scenari e pretende 44/0 già oggi.
 - `pending-data` = una risposta con `dataGaps`. È ammesso solo finché il dataset non ha `radius`; poi il
   test fallisce. Rilascio del 12/12: il TS porta `radius` nel bundle (44/44); il Go ne resta privo fino al
   `tools/syncdata` dalla versione npm che lo contiene (38 passati + 6 pending-data, tutti missili/angolo).
