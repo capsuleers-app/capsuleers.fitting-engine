@@ -16,7 +16,7 @@ Leggi se tocchi `test/`, `test/diff/known-diffs.mjs`, l'oracle pyfa, `PYFA_REF`,
    |---|---|---|
    | `generated` | 4 synthetic fits for every published ship (`fit-generator.mjs`) | 1 720 fits |
    | `workbench` | 2-3 REAL fits per hull, published by capsuleers on EVE Workbench | 913 fits / 328 hulls |
-   | `implants` | every implant SET + every ship-affecting booster, drawbacks off AND on | 1 870 fits |
+   | `implants` | every implant SET + every ship-affecting booster, drawbacks off AND on | 1 905 fits |
 
    The generated corpus is built by OUR OWN slot/charge predicates, so on its
    own it only exercises what we already believe fits. The other two exist
@@ -46,9 +46,11 @@ Leggi se tocchi `test/`, `test/diff/known-diffs.mjs`, l'oracle pyfa, `PYFA_REF`,
 | suite | corpus | result |
 |---|---|---|
 | `test:pyfa` | 23 hand-curated fits vs pyfa screenshots | **662 / 0** |
-| `diff --source=generated` | 1 720 synthetic fits, every published hull | **1 720 / 1 720** |
+| `diff --source=generated` | 1 720 synthetic fits, every published hull | **1 719 / 1 720** (1 skipped as SDE drift) |
 | `diff --source=workbench` | 913 real published fits, 328 hulls | **913 / 913** |
-| `diff --source=implants` | 1 870 implant-set / booster fits | **1 870 / 1 870** |
+| `diff --source=implants` | 1 905 implant-set / booster fits | **1 905 / 1 905** |
+
+Table measured at SDE 3820848 / pyfa `42df937` (see below for the skipped fit).
 
 Measured at SDE 3693310 / pyfa `b79cd90`: `known-diffs.mjs` is EMPTY. The last
 entry (a Griffin Navy Issue held cap-stable at ~1.1 % by an amortised cap
