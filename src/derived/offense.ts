@@ -78,6 +78,7 @@ const LEGACY_RELOAD_1S_EFFECT_IDS: ReadonlySet<number> = new Set([
 const ATTR_RELOAD_TIME = 1795
 const ATTR_CAPACITY    = 38
 const ATTR_VOLUME      = 161
+const ATTR_REACTIVATION_MS = 669  // moduleReactivationDelay
 
 export function computeOffense(
     ctx: FitContext,
@@ -205,70 +206,114 @@ export function computeOffense(
     }
 }
 
-/** Fighter damage contribution. Reads the two fighter attack ability
- *  attribute families (primary turret + missile/secondary) and sums
- *  per-squadron DPS. Pyfa-parity: for each ability the engine multiplies
- *  the four damage components by `damageMultiplier`, divides by
- *  `duration`, then scales by squadron count. */
+// Fighter abilities (pyfa eos/saveddata/fighterAbility.py + fighter.py).
+const FIGHTER_ABILITY_ATTACK_M = 6465
+const FIGHTER_ABILITY_MISSILES = 6431
+const FIGHTER_ABILITY_MWD = 6441
+const FIGHTER_ABILITY_EVASIVE = 6439
+const ATTR_FIGHTER_SQUADRON_MAX_SIZE = 2215
+
+/** Abilities with no handler in pyfa (Effect.isImplemented false at the pin): MicroJumpDrive, Tackle,
+ *  Kamikaze. Never on by default. */
+const FIGHTER_ABILITY_NOT_IMPLEMENTED = new Set([6442, 6464, 6554])
+
+/** Attributes (pyfa prefix) of the attack abilities pyfa switches on by default. LaunchBomb (6485) is
+ *  never on by default (it comes after AttackM in every fighter that has it). */
+const FIGHTER_DAMAGE_ABILITIES = new Map<number, { em: number; thm: number; kin: number; exp: number; mult: number; duration: number }>([
+    [FIGHTER_ABILITY_ATTACK_M, { em: 2227, thm: 2228, kin: 2229, exp: 2230, mult: 2226, duration: 2233 }],  // fighterAbilityAttackMissile*
+    [FIGHTER_ABILITY_MISSILES, { em: 2131, thm: 2132, kin: 2133, exp: 2134, mult: 2130, duration: 2182 }],  // fighterAbilityMissiles*
+])
+
+/** One fighter ability with its default state and the squadron's DPS. */
+export interface FighterAbilityResult {
+    effectID: number
+    enabled: boolean
+    dps: number
+    alpha: number
+    cycleSeconds: number
+    damages: { em: number; thermal: number; kinetic: number; explosive: number; total: number }
+}
+
+/** pyfa's Fighter.amount: int(count), and from fighterSquadronMaxSize up the (modified) maximum
+ *  squadron size. */
+export function fighterSquadronSize(fighter: ItemState, count: number): number {
+    let amount = Math.trunc(count)
+    const maxSize = fighter.getFinal(ATTR_FIGHTER_SQUADRON_MAX_SIZE, 0)
+    if (maxSize > 0 && amount >= maxSize) amount = Math.trunc(maxSize)
+    return amount
+}
+
+/** Every ability of the fighter in effectID order (pyfa's order), switched on like pyfa's Fighter
+ *  constructor (AttackM always; the other implemented ones, except MWD and Evasive Maneuvers, only
+ *  while no AttackM has been switched on before them), with the DPS of Fighter.getDpsPerEffect
+ *  (factorReload off: cycle = the ability's duration). */
+export function fighterAbilities(fighter: ItemState, count: number): FighterAbilityResult[] {
+    const ids = [...fighter.effectIDs].sort((a, b) => a - b)
+    const amount = fighterSquadronSize(fighter, count)
+    const out: FighterAbilityResult[] = []
+    let standardAttackActive = false
+    for (const eid of ids) {
+        let enabled = false
+        if (!FIGHTER_ABILITY_NOT_IMPLEMENTED.has(eid)) {
+            if (eid === FIGHTER_ABILITY_ATTACK_M) {
+                enabled = true
+                standardAttackActive = true
+            } else if (!standardAttackActive && eid !== FIGHTER_ABILITY_MWD && eid !== FIGHTER_ABILITY_EVASIVE) {
+                enabled = true
+            }
+        }
+        const r: FighterAbilityResult = {
+            effectID: eid, enabled, dps: 0, alpha: 0, cycleSeconds: 0,
+            damages: { em: 0, thermal: 0, kinetic: 0, explosive: 0, total: 0 },
+        }
+        const a = FIGHTER_DAMAGE_ABILITIES.get(eid)
+        if (a && enabled && amount > 0) {
+            const durMs = fighter.getFinal(a.duration, 0)
+            if (durMs > 0) {
+                const em   = fighter.getFinal(a.em, 0)
+                const thm  = fighter.getFinal(a.thm, 0)
+                const kin  = fighter.getFinal(a.kin, 0)
+                const exp  = fighter.getFinal(a.exp, 0)
+                const mult = fighter.getFinal(a.mult, 1)
+                const sumDmg = em + thm + kin + exp
+                r.alpha = sumDmg * mult * amount
+                r.dps = r.alpha / (durMs / 1000)
+                r.cycleSeconds = durMs / 1000
+                r.damages = {
+                    em: em * mult * amount, thermal: thm * mult * amount,
+                    kinetic: kin * mult * amount, explosive: exp * mult * amount,
+                    total: sumDmg * mult * amount,
+                }
+            }
+        }
+        out.push(r)
+    }
+    return out
+}
+
+/** Fighter damage contribution: one breakdown row per squadron, the sum of its abilities
+ *  (fighterAbilities). */
 function fighterContributionFor(
     fighter: ItemState,
     count: number,
     _ctx: FitContext,
-    dataset: FittingDataset,
+    _dataset: FittingDataset,
 ): WeaponContribution | null {
-    // Primary attack (effect 6465 fighterAbilityAttackM) — turret-style
-    // damage. Secondary missile attack (effect 6431 fighterAbilityMissiles)
-    // — missile-style damage. A fighter may carry one or both.
     let totalAlpha = 0
     let totalDps = 0
     let primaryCycle = 0
     const damages = { em: 0, thermal: 0, kinetic: 0, explosive: 0, total: 0 }
-
-    // Primary turret attack (attrs 2227-2230 + multiplier 2226 + duration 2233).
-    if (fighter.effectIDs.has(6465)) {
-        const em   = fighter.getFinal(2227, 0)
-        const thm  = fighter.getFinal(2228, 0)
-        const kin  = fighter.getFinal(2229, 0)
-        const exp  = fighter.getFinal(2230, 0)
-        const mult = fighter.getFinal(2226, 1)
-        const durMs = fighter.getFinal(2233, 0)
-        if (durMs > 0) {
-            const sumDmg = em + thm + kin + exp
-            const alpha = sumDmg * mult * count
-            const dps = alpha / (durMs / 1000)
-            totalAlpha += alpha
-            totalDps += dps
-            damages.em += em * mult * count
-            damages.thermal += thm * mult * count
-            damages.kinetic += kin * mult * count
-            damages.explosive += exp * mult * count
-            damages.total += sumDmg * mult * count
-            primaryCycle = durMs / 1000
-        }
-    }
-    // Missile/secondary attack (attrs 2131-2134 + multiplier 2130 + duration 2233).
-    // The duration is shared with primary in modern SDE; if a separate
-    // missile cycle attribute is needed, refine here.
-    if (fighter.effectIDs.has(6431)) {
-        const em   = fighter.getFinal(2131, 0)
-        const thm  = fighter.getFinal(2132, 0)
-        const kin  = fighter.getFinal(2133, 0)
-        const exp  = fighter.getFinal(2134, 0)
-        const mult = fighter.getFinal(2130, 1)
-        const durMs = fighter.getFinal(2233, 0)
-        if (durMs > 0) {
-            const sumDmg = em + thm + kin + exp
-            const alpha = sumDmg * mult * count
-            const dps = alpha / (durMs / 1000)
-            totalAlpha += alpha
-            totalDps += dps
-            damages.em += em * mult * count
-            damages.thermal += thm * mult * count
-            damages.kinetic += kin * mult * count
-            damages.explosive += exp * mult * count
-            damages.total += sumDmg * mult * count
-            if (primaryCycle === 0) primaryCycle = durMs / 1000
-        }
+    for (const a of fighterAbilities(fighter, count)) {
+        if (a.dps === 0) continue
+        totalAlpha += a.alpha
+        totalDps += a.dps
+        damages.em += a.damages.em
+        damages.thermal += a.damages.thermal
+        damages.kinetic += a.damages.kinetic
+        damages.explosive += a.damages.explosive
+        damages.total += a.damages.total
+        // Cycle of the main attack (AttackM), otherwise of the first attack ability.
+        if (a.effectID === FIGHTER_ABILITY_ATTACK_M || primaryCycle === 0) primaryCycle = a.cycleSeconds
     }
 
     if (totalDps === 0) return null
@@ -291,7 +336,7 @@ function fighterContributionFor(
             drf: fighter.getFinal(2127, 0),
             flightRange: 0,
         },
-        count,
+        count: fighterSquadronSize(fighter, count),
     }
 }
 
@@ -317,16 +362,21 @@ function readReloadInfo(module: ItemState): { reloadSeconds: number; chargesPerL
     return { reloadSeconds, chargesPerLoad: Math.max(1, chargesPerLoad) }
 }
 
+/** pyfa's Module.getCycleParameters with factorReload: chargesPerLoad cycles of cycleSeconds +
+ *  reactivationSeconds, the last one with the reload instead of the reactivation; a reload no longer
+ *  than the reactivation happens while inactive (no cost). */
 function computeSustainedDps(
     alpha: number,
     cycleSeconds: number,
+    reactivationSeconds: number,
     reloadSeconds: number,
     chargesPerLoad: number,
 ): number {
     if (cycleSeconds <= 0) return 0
-    if (reloadSeconds <= 0 || chargesPerLoad <= 0) return alpha / cycleSeconds
+    const period = cycleSeconds + reactivationSeconds
+    if (reloadSeconds <= 0 || chargesPerLoad <= 0 || reactivationSeconds >= reloadSeconds) return alpha / period
     const damagePerLoad = chargesPerLoad * alpha
-    const timePerLoad = chargesPerLoad * cycleSeconds + reloadSeconds
+    const timePerLoad = chargesPerLoad * cycleSeconds + (chargesPerLoad - 1) * reactivationSeconds + reloadSeconds
     return damagePerLoad / timePerLoad
 }
 
@@ -395,10 +445,13 @@ function weaponContributionFor(
     }
 
     const alpha = damages.total * cycle.damageMultiplier
-    const dps = alpha / cycle.cycleSeconds
+    // pyfa: the average cycle is the activation plus moduleReactivationDelay (bomb launcher, defender).
+    // The breakdown's cycleSeconds stays the activation time alone.
+    const reactivationSeconds = module.getFinal(ATTR_REACTIVATION_MS, 0) / 1000
+    const dps = alpha / (cycle.cycleSeconds + reactivationSeconds)
     const reloadInfo = readReloadInfo(module)
     const sustainedDps = computeSustainedDps(
-        alpha, cycle.cycleSeconds, reloadInfo.reloadSeconds, reloadInfo.chargesPerLoad,
+        alpha, cycle.cycleSeconds, reactivationSeconds, reloadInfo.reloadSeconds, reloadInfo.chargesPerLoad,
     )
     // Vorton chain-lightning DPS — applies to two effect families:
     //   - 8037 `ChainLightning` (ship-side Small/Medium/Large Vorton

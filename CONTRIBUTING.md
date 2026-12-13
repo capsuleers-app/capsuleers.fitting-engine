@@ -199,7 +199,7 @@ parity.**
 - `test/diff/fit-generator.mjs` deterministically builds the 4 synthetic fits
   per ship (bonused / non-bonused / t2 / mixed), seeded by shipTypeID.
 - `test/diff/fit-sources.mjs` builds the workbench + implant corpora.
-- `test/diff/stat-schema.mjs` maps our `derived` block ↔ pyfa accessors + the
+- `test/diff/stat-schema.mjs` maps our `computeFit()` output ↔ pyfa accessors + the
   comparison tolerance.
 - `test/diff/run-diff.mjs` orchestrates, diffs, partitions, reports, sets exit.
 
