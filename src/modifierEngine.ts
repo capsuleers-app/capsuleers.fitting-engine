@@ -30,6 +30,7 @@ import { STACKING_PENALTY_GROUPS } from './stackingGroups'
 import type { ItemState } from './itemState'
 import type { FitContext } from './fitContext'
 import { itemRequiresSkill } from './fitContext'
+import { applyManualReactive } from './reactiveHardener'
 import type {
     CommandBonus,
     CommandLink,
@@ -3625,7 +3626,7 @@ export function applyLegacyDisintegratorSpool(ctx: FitContext, spoolPercent: num
  * and Effect13096 (adaptiveShieldHardener, Reactive Shield Hardener) share.
  * Shield IDs are not numbered in that order: 271 EM, 274 Th, 273 Kin, 272 Exp.
  */
-const REACTIVE_HARDENER_LAYERS: ReadonlyArray<{ effectID: number; resonances: readonly [number, number, number, number] }> = [
+export const REACTIVE_HARDENER_LAYERS: ReadonlyArray<{ effectID: number; resonances: readonly [number, number, number, number] }> = [
     { effectID: 4928,  resonances: [ATTR_ARMOR_EM_RES, ATTR_ARMOR_THERM_RES, ATTR_ARMOR_KIN_RES, ATTR_ARMOR_EXP_RES] },
     { effectID: 13096, resonances: [ATTR_SHIELD_EM_RES, ATTR_SHIELD_THERM_RES, ATTR_SHIELD_KIN_RES, ATTR_SHIELD_EXP_RES] },
 ]
@@ -3674,13 +3675,16 @@ export function applyLegacyRAH(
     ctx: FitContext,
     damageProfile: { em: number; thermal: number; kinetic: number; explosive: number } | null,
 ): void {
-    if (!damageProfile) return
-    if (damageProfile.em + damageProfile.thermal + damageProfile.kinetic + damageProfile.explosive <= 0) return
+    // pyfa checks the module's override first, then the fit's profile: manual resists apply without a
+    // profile too (reactiveHardener.ts).
+    const adapt = !!damageProfile
+        && damageProfile.em + damageProfile.thermal + damageProfile.kinetic + damageProfile.explosive > 0
 
     for (const mod of ctx.modules) {
         if (mod.state !== 'ACTIVE' && mod.state !== 'OVERLOAD') continue
         const layer = REACTIVE_HARDENER_LAYERS.find(l => mod.effectIDs.has(l.effectID))
         if (!layer) continue
+        if (applyManualReactive(ctx, mod, layer.resonances) || !adapt || !damageProfile) continue
         const [resEm, resTherm, resKin, resExp] = layer.resonances
 
         const ship = ctx.ship
@@ -3800,6 +3804,7 @@ export function applyLegacyRAH(
                 stackingGroup: `default:${tgtAttr}`,
             })
         }
+        mod.reactive = { em: 1 - avg[0]!, thermal: 1 - avg[1]!, kinetic: 1 - avg[2]!, explosive: 1 - avg[3]!, manual: false }
     }
 }
 

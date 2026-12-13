@@ -57,7 +57,7 @@
     "diff": "node test/diff/run-diff.mjs",
     "diff:recalibrate": "node scripts/recalibrate-pyfa-pin.mjs",
     "test:pyfa": "tsx test/parity/run-pyfa-parity.ts",
-    "test:drones": "tsx test/drone-bandwidth.ts",
+    "test:drones": "tsx test/drone-bandwidth.ts && tsx test/heat-rah.ts",
     "test:smoke": "node test/smoke.mjs && node test/smoke-node.mjs",
     "audit:coverage": "tsx test/effect-coverage-audit.ts",
     "drift": "node scripts/check-pyfa-drift.mjs",

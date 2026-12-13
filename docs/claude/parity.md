@@ -122,9 +122,15 @@ fit projection, remote reps, mining: SITE-230 plan in `../../docs/claude/pyfa-pa
   written by the oracle, so they are identical to the Go twin's by construction; it refuses when a type
   drifts). Never by hand.
 - `npm run test:pyfa` runs it after the 662 suite and prints its own gate line
-  `Summary ext: N passed, 0 failed.` (5323 today: 61 scenarios, 0 pending); the Go twin runs it as
+  `Summary ext: N passed, 0 failed.` (6261 today: 70 scenarios, 0 pending); the Go twin runs it as
   `TestParityExt`. Every schema key is one assertion, harness tolerance (1 % / 0.01).
 - `npm run diff -- --source=scenarios`: the same scenarios against pyfa live; NOT in `--source=all` yet.
+- Graphs (`docs/claude/graphs.md`): `graph-scenarios.json` (fit + `requests` = GraphRequest) and
+  `fixtures-graphs.json` (series of pyfa's own getters, oracle op `graph-fixtures`, `npm run diff --
+  --write-graphs`, same bytes as the Go twin). `test/parity-ext/graphs.mjs`, run by `npm run test:pyfa`,
+  compares the "total" curve point by point (same point count, abs 1e-6 + rel 1e-9):
+  `Summary ext-graphs: N passed, 0 failed, M pending-data.` (gate; Go: `TestParityGraphs`). pending-data =
+  the result has `dataGaps` (bundle without type `radius`): allowed ONLY while the dataset lacks the field.
 - A diverging scenario does not go in (neither `pending` nor known-diffs): fix the engine in both repos,
   then add it. The three system effects that diverged in PR-0 (C6 Black Hole, Magnetar, Red Giant) are back
   in since fix/system-effects-parity. Throwaway sweep of that fix (36 WH beacons × 17 fits + 37 others × 8
@@ -160,6 +166,12 @@ fit projection, remote reps, mining: SITE-230 plan in `../../docs/claude/pyfa-pa
   projected fit after it; a LOCAL nos fills the fit's own cap (pyfa forces capacitorNeed = -powerTransferAmount).
   Projected scram (single or fit): the MWD stays on in the values like pyfa (`prj-scram-mwd-stiletto`,
   `prj-fit-scram-mwd-stiletto`); the SDE EffectStoppers never touch 6730.
+- Heat and manual RAH (PR-5, `heat-*`, `rah-manual-*` scenarios, heat on the `ovl-*` too):
+  `heat.<HI|MED|LO>.<position>.cycles|seconds` (cycles compared EXACTLY: heat.py floors, 1 % would hide
+  119 vs 118), `heat.firstBurnoutSeconds`, `reactiveHardener.byType.<typeID>.<type>` (%, summed per type, also
+  in `--source=all`). The oracle gets `position` from scenario modules (`Module.buildEmpty` fillers in empty
+  slots, `appendIgnoreEmpty`) and a per-module `rahPattern` (pyfa's override); `reactiveResists` goes to the
+  engine only. Found: ship LocationModifiers (heatDamage: Thermodynamics, T3) landed on the hull.
 - The oracle spike stays runnable: `echo '{"op":"selftest"}' | (cd .pyfa && PYTHONPATH=.:_oracle_stubs
   .venv/bin/python ../oracle/pyfa_oracle.py)` (multi-fit command/projected/links, batch isolation,
   heat.py `Thermodynamics` and the graph getters imported headless).
@@ -186,6 +198,7 @@ npm run diff:recalibrate                          # regen known-diffs.mjs + bump
 npm run test:pyfa     # must stay 662/0
 npm run diff          # must exit 0
 npm run diff -- --write-ext   # fixtures-ext.json at the new pin (same bytes as the Go twin), then test:pyfa again
+npm run diff -- --write-graphs  # fixtures-graphs.json at the new pin (same bytes as the Go twin), then test:pyfa again
 ```
 
 `npm run diff:recalibrate` ([scripts/recalibrate-pyfa-pin.mjs](../../scripts/recalibrate-pyfa-pin.mjs))

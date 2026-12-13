@@ -18,6 +18,7 @@
  *   npm run diff -- --stats=offense,defense  # only some stat groups
  *   npm run diff -- --source=scenarios # parity-ext scenarios (test/parity-ext, not in `all` yet)
  *   npm run diff -- --write-ext        # regenerate test/parity-ext/fixtures-ext.json from the oracle
+ *   npm run diff -- --write-graphs     # regenerate test/parity-ext/fixtures-graphs.json (pyfa graph getters)
  *
  * $PYFA_DIR overrides the oracle location (default .pyfa), like the Go twin.
  */
@@ -33,6 +34,7 @@ import { oursToSchema, flatten, diffStats } from './stat-schema.mjs'
 import { isKnownDiff, knownDiffReason, KNOWN_DIFFS } from './known-diffs.mjs'
 import { specTypes, typeAttrDrift, fmtNum } from './attr-drift.mjs'
 import { loadScenarios, scenarioSpec, computeOurs, EXT_FIXTURES } from '../parity-ext/scenarios.mjs'
+import { loadGraphScenarios, GRAPH_SCENARIOS, GRAPH_FIXTURES } from '../parity-ext/graphs.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(HERE, '../..')
@@ -54,6 +56,7 @@ function parseArgs(argv) {
         else if (k === 'source') a.source = v
         else if (k === 'per-hull') a.perHull = Number(v)
         else if (k === 'write-ext') a.writeExt = true
+        else if (k === 'write-graphs') a.writeGraphs = true
     }
     return a
 }
@@ -79,7 +82,12 @@ const toOurFit = (spec) => ({
 })
 const toOracleSpec = (spec, id) => ({
     id, shipTypeID: spec.shipTypeID,
-    modules: spec.modules.map(m => ({ typeID: m.typeID, state: m.state, chargeTypeID: m.chargeTypeID })),
+    modules: spec.modules.map(m => ({
+        typeID: m.typeID, state: m.state, chargeTypeID: m.chargeTypeID,
+        // parity-ext scenarios only: rack position (heat) and reactive hardener pattern override.
+        ...(spec.sendPositions ? { position: m.position } : {}),
+        ...(m.rahPattern !== undefined ? { rahPattern: m.rahPattern } : {}),
+    })),
     drones: spec.drones, subsystems: spec.subsystems, modeTypeID: spec.modeTypeID,
     fighters: spec.fighters ?? [],
     implants: (spec.implants ?? []).map(im => ({ typeID: im.typeID })),
@@ -133,6 +141,7 @@ async function main() {
     }
     const dataset = await loadBundledDataset()
     if (args.writeExt) return writeExt(dataset)
+    if (args.writeGraphs) return writeGraphs()
     const ALLV = buildAllVSkillProfile(dataset)
     // The oracle sets a Uniform 25/25/25/25 damagePattern; pass the same so a
     // Reactive Armor Hardener adapts identically (without a profile our RAH
@@ -345,6 +354,19 @@ function writeExt(dataset) {
     const out = callOracleRaw({ op: 'ext-fixtures', pyfaRef, scenarios: JSON.parse(readFileSync(resolve(ROOT, 'test/parity-ext/scenarios.json'), 'utf8')) })
     writeFileSync(resolve(ROOT, EXT_FIXTURES), out)
     console.error(`[diff] wrote ${scenarios.length} scenario fixtures to ${EXT_FIXTURES}`)
+}
+
+/**
+ * --write-graphs: regenerate test/parity-ext/fixtures-graphs.json from the oracle (op graph-fixtures:
+ * pyfa's own graph getters). Bytes written by oracle/pyfa_oracle.py, identical to the Go twin's
+ * (`go run ./tools/diff -write-graphs`) by construction.
+ */
+function writeGraphs() {
+    const scenarios = loadGraphScenarios(ROOT)
+    const pyfaRef = /PYFA_REF:\s*([0-9a-f]{7,40})/.exec(readFileSync(resolve(ROOT, '.github/workflows/diff-parity.yml'), 'utf8'))?.[1] ?? null
+    const out = callOracleRaw({ op: 'graph-fixtures', pyfaRef, scenarios: JSON.parse(readFileSync(resolve(ROOT, GRAPH_SCENARIOS), 'utf8')) })
+    writeFileSync(resolve(ROOT, GRAPH_FIXTURES), out)
+    console.error(`[diff] wrote ${scenarios.reduce((n, sc) => n + sc.requests.length, 0)} graph fixtures to ${GRAPH_FIXTURES}`)
 }
 
 /** Resolve a typeID to a name across every dataset bucket (for drift reporting). */

@@ -153,6 +153,8 @@ export interface SdeType {
     mass?: number
     volume?: number
     capacity?: number
+    /** m — type field like mass (SDE types.jsonl), read by the graphs (ship/drone radius). */
+    radius?: number
     portionSize?: number
     basePrice?: number
     attributes: Array<{ id: number; v: number }>
@@ -229,6 +231,18 @@ export interface FitModule {
     state: ModuleState
     chargeTypeID?: number
     mutator?: MutatorData
+    /** Reactive Armor/Shield Hardener resists set by hand, fractions 0..1 (0.3 = 30 %). Replaces the
+     *  adaptation to the damage profile when every value is in [0,1] and they add up to the module's own
+     *  total (Σ 1-resonance, 0.6 for the RAH); otherwise ignored. Absent = automatic adaptation. */
+    reactiveResists?: Resistances
+}
+
+/** Four resistances (or resists) by damage type. */
+export interface Resistances {
+    em: number
+    thermal: number
+    kinetic: number
+    explosive: number
 }
 
 export interface FitDrone {
@@ -397,6 +411,17 @@ export interface ModuleComputed {
     /** Mining yield and asteroid drain in m³/s; 0 when the module does not mine or is not active. */
     miningYield: number
     miningDrain: number
+    /** Cycles and seconds before the overheated module burns out (pyfa "Heat" column); null when the
+     *  module is not overheated or pyfa gives no estimate. */
+    heatBurnoutCycles: number | null
+    heatBurnoutSeconds: number | null
+    /** Resists (fractions 0..1) a reactive hardener ends up with: adapted, set by hand (`manual`) or, when
+     *  it does not adapt (not active, no profile), its own; null for every other module. */
+    reactiveHardener: ReactiveHardenerState | null
+}
+
+export interface ReactiveHardenerState extends Resistances {
+    manual: boolean
 }
 
 export interface DroneComputed {
@@ -543,6 +568,9 @@ export interface DerivedStats {
     commandBonuses: CommandBonus[]
     /** Remote repairs received from projected sources, after pyfa's diminishing returns. */
     incomingReps: IncomingRemoteReps
+    /** The first overheated module to burn out (smallest heatBurnoutSeconds; on a tie the first in fit
+     *  order); nulls when no overheated module has an estimate. */
+    heat: HeatStats
 }
 
 /** Remote repairs received per second from the projected sources (single `projected` and
@@ -568,6 +596,11 @@ export interface CommandBonus {
     sourceKind: 'FIT' | 'LINK' | 'LOCAL'
     sourceIndex: number | null
     sourceID: string
+}
+
+export interface HeatStats {
+    firstBurnoutModuleID: string | null
+    firstBurnoutSeconds: number | null
 }
 
 /** Yield and asteroid drain (yield + waste) in m³/s, pyfa Fit.calculatemining: modules (miners), drones

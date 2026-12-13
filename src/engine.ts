@@ -89,11 +89,14 @@ import { computeStructureMeta } from './derived/structure'
 import { droneCountActive, droneRemoteReps, incomingRemoteRepsTotals, moduleRemoteReps, remoteRepsTotals } from './derived/remoteReps'
 import { miningTotals, moduleMining } from './derived/mining'
 import { computeBombing } from './derived/bombing'
+import { computeHeat, type HeatBurnout } from './derived/heat'
+import { reactiveHardenerResult } from './reactiveHardener'
 import type {
     ComputedAttribute,
     ComputedFit,
     DamageProfile,
     DerivedStats,
+    HeatStats,
     Fit,
     FittingDataset,
     ProjectedEffectReport,
@@ -159,8 +162,9 @@ export interface ComputeFitOptions {
     projectedFits?: ProjectedFit[]
 }
 
-/** The fit after every modifier (Go: engine.FitState). */
-interface FitState {
+/** The modified item graph of a fit, before any derived stat (Go: engine.FitState, engine.ApplyModifiers).
+ *  computeFit snapshots and derives from it; computeGraph (src/graphs) reads it directly. */
+export interface FitState {
     ctx: FitContext
     ship: ItemState
     modules: ItemState[]
@@ -171,6 +175,9 @@ interface FitState {
     /** Remote repairs received from the projected sources (derived.incomingReps). */
     incomingReps: IncomingRep[]
 }
+
+/** computeGraph's name for FitState. */
+export type AppliedFit = FitState
 
 /** An active projected fit, already computed. */
 interface ProjectedFitState {
@@ -231,6 +238,9 @@ export function computeFit(
         remoteReps: moduleRemoteReps(m, dataset, spool),
         miningYield: mining.yield,
         miningDrain: mining.drain,
+        heatBurnoutCycles: null as number | null,
+        heatBurnoutSeconds: null as number | null,
+        reactiveHardener: reactiveHardenerResult(m),
     }]
     }))
     const computedDrones: ComputedFit['drones'] = new Map(drones.map(d => [d.id, {
@@ -253,6 +263,7 @@ export function computeFit(
         bombing: computeBombing(ctx.ship, dataset, opts.systemEffectTypeID ?? null),
         commandBonuses,
         incomingReps: incomingRemoteRepsTotals(incomingReps),
+        heat: applyHeat(computedModules, computeHeat(ctx, fit, dataset)),
     }
     // DPS per drone stack = its DRONE breakdown row (pyfa Drone.getDps, active drones).
     for (const b of derived.offense.breakdown) {
@@ -280,7 +291,7 @@ export function computeFit(
 }
 
 /** First half of computeFit: builds the items and applies every modifier, up to the projection reports. */
-function applyModifiers(
+export function applyModifiers(
     fit: Fit,
     dataset: FittingDataset,
     opts: ComputeFitOptions,
@@ -632,6 +643,23 @@ function applyModifiers(
     return { ctx, ship, modules, drones, fighters, projectionReports, commandBonuses, incomingReps }
 }
 
+/** Writes the burnout estimate into the modules and picks the first to burn (on a tie the first in fit
+ *  order). */
+function applyHeat(modules: ComputedFit['modules'], heat: Map<string, HeatBurnout>): HeatStats {
+    const out: HeatStats = { firstBurnoutModuleID: null, firstBurnoutSeconds: null }
+    for (const [id, m] of modules) {
+        const h = heat.get(id)
+        if (!h) continue
+        m.heatBurnoutCycles = h.cycles
+        m.heatBurnoutSeconds = h.seconds
+        if (out.firstBurnoutSeconds === null || h.seconds < out.firstBurnoutSeconds) {
+            out.firstBurnoutModuleID = id
+            out.firstBurnoutSeconds = h.seconds
+        }
+    }
+    return out
+}
+
 function snapshotMap(item: ReturnType<typeof makeShipState>): Map<number, ComputedAttribute> {
     const map = new Map<number, ComputedAttribute>()
     for (const [id, ma] of item.attributesEntries()) {
@@ -753,7 +781,7 @@ function deriveStats(
     damageProfile: DamageProfile | null,
     fit: Fit,
     projectionReports: ProjectedEffectReport[],
-): Omit<DerivedStats, 'remoteReps' | 'mining' | 'bombing' | 'commandBonuses' | 'incomingReps'> {
+): Omit<DerivedStats, 'remoteReps' | 'mining' | 'bombing' | 'commandBonuses' | 'incomingReps' | 'heat'> {
     const ship = ctx.ship
 
     const slotUsed: Record<SlotType, number> = { HI: 0, MED: 0, LO: 0, RIG: 0, SUBSYSTEM: 0, SERVICE: 0 }

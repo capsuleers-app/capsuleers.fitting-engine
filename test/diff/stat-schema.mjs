@@ -70,6 +70,8 @@ export function oursToSchema(c) {
         mining: miningToSchema(c),
         bombing: bombingToSchema(c),
         incomingReps: incomingRepsToSchema(c),
+        ...heatToSchema(c),
+        ...reactiveToSchema(c),
     }
 }
 
@@ -82,6 +84,34 @@ function incomingRepsToSchema(c) {
         out[k] = Number.isFinite(v) ? v : null
     }
     return out
+}
+
+/** Time to burnout of each overheated module (pyfa heat.py, keyed by rack and rack position like the
+ *  oracle: equal modules differ with their neighbours) and the first to burn. Only modules with an
+ *  estimate emit keys, as on the oracle side. */
+function heatToSchema(c) {
+    const pos = new Map(c.fit.modules.map(m => [m.id, Math.trunc(m.position)]))
+    const heat = {}
+    for (const [id, m] of c.modules) {
+        if (m.heatBurnoutCycles == null) continue
+        const rack = heat[m.slotType] ??= {}
+        rack[String(pos.get(id))] = { cycles: m.heatBurnoutCycles, seconds: m.heatBurnoutSeconds }
+    }
+    if (c.derived.heat.firstBurnoutSeconds != null) heat.firstBurnoutSeconds = c.derived.heat.firstBurnoutSeconds
+    return Object.keys(heat).length ? { heat } : {}
+}
+
+/** Resists (%) a reactive hardener ends up with (modules[id].reactiveHardener), summed per type like the
+ *  other per-item keys. */
+function reactiveToSchema(c) {
+    const byType = {}
+    for (const m of c.modules.values()) {
+        const r = m.reactiveHardener
+        if (!r) continue
+        const e = byType[m.typeID] ??= { em: 0, thermal: 0, kinetic: 0, explosive: 0 }
+        for (const k of ['em', 'thermal', 'kinetic', 'explosive']) e[k] += r[k] * 100
+    }
+    return Object.keys(byType).length ? { reactiveHardener: { byType } } : {}
 }
 
 /** Outgoing remote reps (pyfa Fit.getRemoteReps at the scenario's spool, 0 and 1) and, summed per type,
@@ -183,7 +213,10 @@ export function diffStats(ours, pyfa, { tol = 0.01, eps = 0.01 } = {}) {
         }
         const absDelta = Math.abs(an - bn)
         const threshold = Math.max(tol * Math.abs(bn), eps)
-        if (absDelta > threshold) {
+        // Burnout cycles are whole numbers (floor in heat.py): one cycle off is a real diff, even where the
+        // relative tolerance would hide it (119 vs 118).
+        const exact = key.startsWith('heat.') && key.endsWith('.cycles')
+        if (exact ? an !== bn : absDelta > threshold) {
             diffs.push({ key, ours: an, pyfa: bn, absDelta, pctDelta: bn !== 0 ? (an - bn) / Math.abs(bn) * 100 : null })
         }
     }
