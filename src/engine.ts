@@ -34,6 +34,7 @@
  */
 
 import { defaultModeTypeIDFor } from './fitChecks'
+import { capWarfareFromDrains, collectIncomingCapDrains, fighterSquadronAmount, type IncomingCapDrain } from './capWarfare'
 import { ATTR } from './constants'
 import { FitContext } from './fitContext'
 import {
@@ -178,6 +179,12 @@ interface ProjectedFitState {
     st: FitState
     amount: number
     projectionRange: number | undefined
+}
+
+/** The squadron's count in the fit (0 when absent). */
+function fighterCount(fit: Fit, id: string): number {
+    for (const f of fit.fighters) if (f.id === id) return f.count
+    return 0
 }
 
 /** Active drones of the stack (0 when the stack is absent). */
@@ -586,7 +593,9 @@ function applyModifiers(
                 // SDE, range falloff from `projectionRange`.
                 applyLegacyProjectionEwar(projectedItem, ps.projectionRange, ctx)
                 incomingReps.push(...collectIncomingReps(projectedItem, ps.projectionRange, ctx))
-                projectionReports.push(...projectionReportsFor(projectedItem, ps.projectionRange, ctx, null))
+                const drains = collectIncomingCapDrains(projectedItem, ps.projectionRange, ctx, true, 0)
+                ctx.incomingCapDrains.push(...drains)
+                projectionReports.push(...projectionReportsFor(projectedItem, ps.projectionRange, ctx, null, drains))
             }
         }
         ctx.target = previousTarget
@@ -594,13 +603,15 @@ function applyModifiers(
     if (projectedFits.length > 0) {
         const previousTarget = ctx.target
         ctx.target = ctx.ship
-        const apply = (src: ItemState, distance: number | undefined, idx: number) => {
+        const apply = (src: ItemState, distance: number | undefined, idx: number, squadron: number) => {
             if (src.state !== 'ACTIVE' && src.state !== 'OVERLOAD') return
             if (!isFriendly(src) && offensiveModifiersDisallowed) return
             applySourceItem(src, ctx, dataset, 'projected')
             applyLegacyProjectionEwar(src, distance, ctx)
             incomingReps.push(...collectIncomingReps(src, distance, ctx))
-            projectionReports.push(...projectionReportsFor(src, distance, ctx, idx))
+            const drains = collectIncomingCapDrains(src, distance, ctx, false, squadron)
+            ctx.incomingCapDrains.push(...drains)
+            projectionReports.push(...projectionReportsFor(src, distance, ctx, idx, drains))
         }
         for (const pf of projectedFits) {
             // pyfa __runProjectionEffects: drones and fighters at range 0, then the modules at the
@@ -609,10 +620,10 @@ function applyModifiers(
                 // Drones: every effect once per active drone (pyfa: amountActive times, non-'grouped').
                 for (const d of pf.st.drones) {
                     const n = droneActiveCount(pf.fit, d.id)
-                    for (let k = 0; k < n; k++) apply(d, 0, pf.index)
+                    for (let k = 0; k < n; k++) apply(d, 0, pf.index, 0)
                 }
-                for (const f of pf.st.fighters) apply(f, 0, pf.index)
-                for (const m of pf.st.modules) apply(m, pf.projectionRange, pf.index)
+                for (const f of pf.st.fighters) apply(f, 0, pf.index, fighterSquadronAmount(f, fighterCount(pf.fit, f.id)))
+                for (const m of pf.st.modules) apply(m, pf.projectionRange, pf.index, 0)
             }
         }
         ctx.target = previousTarget
@@ -655,6 +666,7 @@ function projectionReportsFor(
     distance: number | undefined,
     ctx: FitContext,
     sourceFitIndex: number | null,
+    drains: readonly IncomingCapDrain[],
 ): ProjectedEffectReport[] {
     const out: ProjectedEffectReport[] = []
     for (const fr of applyLegacyFighterProjection(item, ctx)) out.push({ ...fr, sourceFitIndex })
@@ -674,6 +686,8 @@ function projectionReportsFor(
     }
     const capReport = buildCapWarfareReport(item, distance, ctx)
     if (capReport) {
+        // The value is what enters the capSim (resistance, signature, range like pyfa).
+        capReport.perSecond = capWarfareFromDrains(drains)
         const sign = capReport.perSecond >= 0 ? 'drain' : 'injection'
         out.push({
             typeID: item.typeID,

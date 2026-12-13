@@ -108,7 +108,11 @@ capacitor, navigation, targeting, fitting, projected, structure).
   per-module drain dedupe — a module pays its activation cap cost ONCE even when
   it carries multiple discharge-bearing effects, mirroring pyfa's per-module
   `capUse`; the lone SDE type that needs this is "Dual Afocal Light Laser I"
-  (6633), the only one with two discharge effects 10+263).
+  (6633), the only one with two discharge effects 10+263); a local nos is a fill
+  (pyfa's 6197 force), and the projected drains of `ctx.incomingCapDrains` come last.
+- `capWarfare.ts` — projected cap warfare = pyfa's `Fit.addDrain` (101 Void bombs, 6184, 6187, 6197, 6216,
+  6434 x squadron, 6477, 6691), collected at step 6 per source and copy; the same number goes to
+  `derived.projected[].perSecond`. A runTime 'normal' single reads the signature without the MWD.
 - `constants.ts` (`ATTR`, `OPERATION_BY_SDE_CODE`, `LEGACY_EFFECT_IDS`,
   `OUT_OF_SCOPE_EFFECT_IDS`), `fitContext.ts`, `itemState.ts`,
   `modifiedAttribute.ts`, `profiles.ts` (damage/target presets, All-V),

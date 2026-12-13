@@ -21,8 +21,8 @@ import { oursToSchema, flatten, diffStats } from '../diff/stat-schema.mjs'
 
 export const SCENARIOS = 'test/parity-ext/scenarios.json'
 export const EXT_FIXTURES = 'test/parity-ext/fixtures-ext.json'
-// Passed to the oracle verbatim (systemEffectTypeID, spoolPercent, commandLinks and commandFits also to our engine, via computeOurs).
-const ORACLE_KEYS = ['systemEffectTypeID', 'factorReload', 'commandLinks', 'commandFits', 'projectedFits', 'spoolPercent']
+// Passed to the oracle verbatim (systemEffectTypeID, spoolPercent, commandLinks, commandFits, projectedFits and projected also to our engine, via computeOurs).
+const ORACLE_KEYS = ['systemEffectTypeID', 'factorReload', 'commandLinks', 'commandFits', 'projectedFits', 'projected', 'spoolPercent']
 
 export function loadScenarios(root) {
     const list = JSON.parse(readFileSync(resolve(root, SCENARIOS), 'utf8'))
@@ -62,6 +62,9 @@ export function scenarioSpec(sc) {
         commandLinks: (sc.commandLinks ?? []).map(l => ({ linkType: l.linkType, strength: l.strength ?? 0,
             mindlink: l.mindlink ?? false, active: l.active ?? true })),
         commandFits: sc.commandFits, projectedFits: sc.projectedFits,
+        // Single projected modules (pyfa's "Projected" list), with state, charge and range.
+        projected: (sc.projected ?? []).map((p, i) => ({ id: `p${i}`, typeID: p.typeID, state: p.state ?? 'ACTIVE',
+            chargeTypeID: p.chargeTypeID ?? undefined, projectionRange: p.projectionRange ?? undefined })),
         oracleExtra,
     }
 }
@@ -76,7 +79,8 @@ export function computeOurs(computeFit, dataset, ourFit, spec, skillProfile, dam
             fit: scenarioToOurFit(nestedFitSpec(c.fit)), active: c.active ?? true })) } : {}),
         ...(spec.projectedFits?.length ? { projectedFits: spec.projectedFits.map(p => ({
             fit: scenarioToOurFit(nestedFitSpec(p.fit)), amount: p.amount ?? 1,
-            projectionRange: p.projectionRange ?? undefined, active: p.active ?? true })) } : {}) })
+            projectionRange: p.projectionRange ?? undefined, active: p.active ?? true })) } : {}),
+        ...(spec.projected?.length ? { projected: spec.projected } : {}) })
     return flatten(oursToSchema(c))
 }
 

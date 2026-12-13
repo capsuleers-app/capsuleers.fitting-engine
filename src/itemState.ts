@@ -168,6 +168,19 @@ export class ItemState {
         return this.clampToCaps(id, ma.compute())
     }
 
+    /** `getFinal` without the afflictions `skip` rejects (a fresh computation, the cache is untouched):
+     *  what a pyfa handler reads before some later-runtime effect has applied. */
+    getFinalExcluding(id: number, skip: (a: ModifierAffliction) => boolean, fallback = 0): number {
+        const ma = this.attrs.get(id)
+        if (!ma) return fallback
+        const tmp = new ModifiedAttribute(ma.attributeID, ma.base)
+        for (const a of ma.afflictions) {
+            if (skip(a)) continue
+            tmp.addAffliction(a)
+        }
+        return this.clampToCaps(id, tmp.compute())
+    }
+
     /**
      * Clamp a computed value to the ceiling / floor the SDE declares for that
      * attribute, mirroring pyfa's `__calculateValue` (which applies the same

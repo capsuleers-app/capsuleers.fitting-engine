@@ -18,6 +18,7 @@
  */
 
 import { ATTR, CHARGE_GROUP_ATTRS, REQUIRED_SKILL_PAIRS } from './constants'
+import type { IncomingCapDrain } from './capWarfare'
 
 /** Skills that mark a charge as a MISSILE for damage-module boosts — pyfa's
  *  own filter on the Ballistic Control System family (Effect763). */
@@ -114,6 +115,9 @@ export class FitContext {
      *  this set inside `applySourceItem` and skips matching effects on
      *  ship-mounted modules. Empty by default = no projected scram. */
     stoppedLocalEffectIDs: Set<number> = new Set()
+
+    /** Projected neuts/nos/cap transmitters on the fit (pyfa's Fit.__extraDrains), for the capSim. */
+    incomingCapDrains: IncomingCapDrain[] = []
 
     constructor(init: FitContextInit) {
         this.ship = init.ship
