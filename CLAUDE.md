@@ -9,12 +9,14 @@ Gemello Go: `../capsuleers.fitting-engine-go` (repo separato, stesse versioni): 
 ```bash
 npm run build            # tsup → dist/ (ESM + CJS + d.ts), entrambi gli entry
 npm run typecheck        # tsc --noEmit (stessa strictness del sito; niente noUncheckedIndexedAccess)
-npm run test:pyfa        # suite fixture Pyfa (662 asserzioni) — IL gate di rilascio
+npm run test:pyfa        # suite fixture Pyfa (662 asserzioni) + parity-ext ("Summary ext:") — IL gate di rilascio
 npm run test:smoke       # smoke base + ./node
-npm run test:drones      # banda droni
+npm run test:drones      # banda droni + calore/RAH a mano (test/heat-rah.ts)
 npm run diff             # harness differenziale vs pyfa headless (--source=generated|workbench|implants|all, --strict)
 npm run diff:setup       # costruisce l'oracle pyfa in .pyfa/ (PYFA_REF=<commit>)
 npm run diff:recalibrate # rigenera known-diffs.mjs + PYFA_REF dopo un bump del pin
+npm run diff -- --source=scenarios | --write-ext  # parity-ext (test/parity-ext): scenari vs pyfa | rigenera fixture
+npm run diff -- --write-graphs  # fixture dei grafici (getter pyfa); gate "Summary ext-graphs:" in test:pyfa
 npm run stacking:build   # rigenera src/stackingPenalised.ts dal pyfa pinnato (--check per verificare)
 npm run audit:coverage   # effetti SDE senza handler ("truly silent: 0")
 npm run drift            # effects.py di pyfa vs snapshot + handler hardcoded (drift:update aggiorna)
@@ -42,7 +44,9 @@ npm run build:data       # SDE CCP → rigenera il bundle data/
 ## Aree (leggi solo se il task le tocca)
 | area | file | leggi se |
 |---|---|---|
+| grafici | docs/claude/graphs.md | tocchi `computeGraph`, `src/graphs/` o la forma JSON dei grafici |
 | engine | docs/claude/engine.md | tocchi `src/`: orchestratore, modificatori, stacking, `derived/`, entry point |
 | parità | docs/claude/parity.md | tocchi `test/`, known-diffs, oracle/pin pyfa, workflow di parità |
+| calore / RAH a mano | docs/claude/heat-rah.md | tocchi heat.ts, reactiveHardener.ts o i campi heat*/reactive* (contratto sito) |
 | rilascio | docs/claude/release.md | pubblichi, tocchi CI di release o refresh SDE |
 | marchio | ../../docs/claude/brand.md | tocchi l'emblema |

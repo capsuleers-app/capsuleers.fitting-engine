@@ -13,8 +13,9 @@
 
 const pct = (resonanceResist) => (resonanceResist == null ? null : resonanceResist * 100)
 
-/** Map our engine's `derived` block to the common schema (matches pyfa_oracle). */
-export function oursToSchema(d) {
+/** Map our engine's output (`computeFit()`) to the common schema (matches pyfa_oracle). */
+export function oursToSchema(c) {
+    const d = c.derived
     const def = d.defense, off = d.offense, cap = d.capacitor, nav = d.navigation, tgt = d.targeting, fit = d.fitting
     const R = (layer) => ({
         em: pct(layer.resistances.em), thermal: pct(layer.resistances.thermal),
@@ -35,7 +36,8 @@ export function oursToSchema(d) {
             ehpHull: def.hull.ehpAgainstProfile, ehpTotal: def.ehpTotalAgainstProfile,
         },
         offense: {
-            weaponDps: off.weaponDps, droneDps: off.droneDps,
+            // pyfa's getDroneDps() counts drones AND fighters.
+            weaponDps: off.weaponDps, droneDps: off.droneDps + off.fighterDps,
             totalDps: off.totalDps,
             // pyfa's getWeaponVolley() counts every weapon EXCEPT drones/
             // fighters (which fire continuously, no synchronized volley) —
@@ -45,6 +47,10 @@ export function oursToSchema(d) {
             alphaStrike: (off.breakdown ?? [])
                 .filter(b => b.kind !== 'DRONE' && b.kind !== 'FIGHTER')
                 .reduce((s, b) => s + (b.alpha ?? 0), 0),
+            // Per item (pyfa Drone.getDps, Fighter.getDpsPerEffect + FighterAbility.active), summed per
+            // type so that the key does not depend on the order of the stacks: drones[id].dps,
+            // fighters[id].abilities.
+            ...perItemDps(c),
         },
         capacitor: {
             capacity: cap.capacity, stable: cap.stable,
@@ -60,7 +66,115 @@ export function oursToSchema(d) {
             sensorStrength: tgt.sensorStrength, maxLockedTargets: tgt.maxLockedTargets,
             droneControlRange: (d.drones?.controlRange ?? 0) / 1000 || null,
         },
+        remoteReps: remoteRepsToSchema(c),
+        mining: miningToSchema(c),
+        bombing: bombingToSchema(c),
+        incomingReps: incomingRepsToSchema(c),
+        ...heatToSchema(c),
+        ...reactiveToSchema(c),
     }
+}
+
+/** Remote repairs received from projected sources after pyfa's diminishing returns (Fit._getApplied*Rr),
+ *  derived.incomingReps; a non-finite value is null. */
+function incomingRepsToSchema(c) {
+    const out = {}
+    for (const k of ['shield', 'armor', 'hull', 'armorPreSpool', 'armorFullSpool']) {
+        const v = c.derived.incomingReps[k]
+        out[k] = Number.isFinite(v) ? v : null
+    }
+    return out
+}
+
+/** Time to burnout of each overheated module (pyfa heat.py, keyed by rack and rack position like the
+ *  oracle: equal modules differ with their neighbours) and the first to burn. Only modules with an
+ *  estimate emit keys, as on the oracle side. */
+function heatToSchema(c) {
+    const pos = new Map(c.fit.modules.map(m => [m.id, Math.trunc(m.position)]))
+    const heat = {}
+    for (const [id, m] of c.modules) {
+        if (m.heatBurnoutCycles == null) continue
+        const rack = heat[m.slotType] ??= {}
+        rack[String(pos.get(id))] = { cycles: m.heatBurnoutCycles, seconds: m.heatBurnoutSeconds }
+    }
+    if (c.derived.heat.firstBurnoutSeconds != null) heat.firstBurnoutSeconds = c.derived.heat.firstBurnoutSeconds
+    return Object.keys(heat).length ? { heat } : {}
+}
+
+/** Resists (%) a reactive hardener ends up with (modules[id].reactiveHardener), summed per type like the
+ *  other per-item keys. */
+function reactiveToSchema(c) {
+    const byType = {}
+    for (const m of c.modules.values()) {
+        const r = m.reactiveHardener
+        if (!r) continue
+        const e = byType[m.typeID] ??= { em: 0, thermal: 0, kinetic: 0, explosive: 0 }
+        for (const k of ['em', 'thermal', 'kinetic', 'explosive']) e[k] += r[k] * 100
+    }
+    return Object.keys(byType).length ? { reactiveHardener: { byType } } : {}
+}
+
+/** Outgoing remote reps (pyfa Fit.getRemoteReps at the scenario's spool, 0 and 1) and, summed per type,
+ *  the per-item values (modules[id].remoteReps, drones[id].remoteReps). */
+function remoteRepsToSchema(c) {
+    const rr = c.derived.remoteReps
+    const out = {
+        shield: rr.shield, armor: rr.armor, hull: rr.hull, capacitor: rr.capacitor,
+        armorPreSpool: rr.armorPreSpool, armorFullSpool: rr.armorFullSpool,
+    }
+    const add = (acc, typeID, r) => {
+        const e = acc[typeID] ??= { shield: 0, armor: 0, hull: 0, capacitor: 0 }
+        for (const k of ['shield', 'armor', 'hull', 'capacitor']) e[k] += r[k]
+    }
+    const byModule = {}, byDrone = {}
+    for (const m of c.modules.values()) if (m.remoteReps) add(byModule, m.typeID, m.remoteReps)
+    for (const d of c.drones.values()) if (d.remoteReps) add(byDrone, d.typeID, d.remoteReps)
+    if (Object.keys(byModule).length) out.moduleByType = byModule
+    if (Object.keys(byDrone).length) out.droneByType = byDrone
+    return out
+}
+
+/** pyfa Fit.calculatemining (m³/s) and, summed per type, modules[id].miningYield/Drain of the modules
+ *  that mine. */
+function miningToSchema(c) {
+    const out = { ...c.derived.mining }
+    const yld = {}, drn = {}
+    for (const m of c.modules.values()) {
+        if (m.miningYield === 0 && m.miningDrain === 0) continue
+        yld[m.typeID] = (yld[m.typeID] ?? 0) + m.miningYield
+        drn[m.typeID] = (drn[m.typeID] ?? 0) + m.miningDrain
+    }
+    if (Object.keys(yld).length) {
+        out.moduleYieldByType = yld
+        out.moduleDrainByType = drn
+    }
+    return out
+}
+
+/** Bombs to kill the fit per damage type and Covert Ops level (pyfa's Bombing view, without its ceil to
+ *  0.1); keys "0".."5" because arrays are not flattened. A non-finite value is null, like the oracle's
+ *  ZeroDivisionError. */
+function bombingToSchema(c) {
+    const out = {}
+    for (const [k, col] of Object.entries(c.derived.bombing)) {
+        out[k] = Object.fromEntries(col.map((v, i) => [String(i), Number.isFinite(v) ? v : null]))
+    }
+    return out
+}
+
+function perItemDps(c) {
+    const droneDpsByType = {}, fighterAbilityDps = {}, fighterAbilityEnabled = {}
+    for (const dr of c.drones.values()) {
+        droneDpsByType[dr.typeID] = (droneDpsByType[dr.typeID] ?? 0) + dr.dps
+    }
+    for (const fg of c.fighters.values()) {
+        for (const a of fg.abilities) {
+            const k = `${fg.typeID}.${a.effectID}`
+            fighterAbilityDps[k] = (fighterAbilityDps[k] ?? 0) + a.dps
+            fighterAbilityEnabled[k] = a.enabled
+        }
+    }
+    return { droneDpsByType, fighterAbilityDps, fighterAbilityEnabled }
 }
 
 /** Flatten nested schema to { 'group.path': value }. */
@@ -99,7 +213,10 @@ export function diffStats(ours, pyfa, { tol = 0.01, eps = 0.01 } = {}) {
         }
         const absDelta = Math.abs(an - bn)
         const threshold = Math.max(tol * Math.abs(bn), eps)
-        if (absDelta > threshold) {
+        // Burnout cycles are whole numbers (floor in heat.py): one cycle off is a real diff, even where the
+        // relative tolerance would hide it (119 vs 118).
+        const exact = key.startsWith('heat.') && key.endsWith('.cycles')
+        if (exact ? an !== bn : absDelta > threshold) {
             diffs.push({ key, ours: an, pyfa: bn, absDelta, pctDelta: bn !== 0 ? (an - bn) / Math.abs(bn) * 100 : null })
         }
     }

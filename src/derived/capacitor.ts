@@ -312,13 +312,27 @@ function collectDrains(ctx: FitContext, dataset: FittingDataset): DrainCollectio
             }
         }
     }
+    // pyfa's Fit.iterDrains: projected neuts/nos/cap transmitters, last, staggered, int() cycle.
+    for (const d of ctx.incomingCapDrains) {
+        const cycleMs = Math.trunc(d.cycleMs)
+        drains.push({ cycleMs, capNeed: d.capNeed, clipSize: 0, reloadMs: 0, isInjector: false, disableStagger: false })
+        if (d.capNeed > 0) totalGrossDrain += d.capNeed / (d.cycleMs / 1000)
+    }
     return { drains, totalGrossDrain, hasInjector }
 }
 
+const EFFECT_ENERGY_NOSFERATU_LOCAL = 6197
+const ATTR_POWER_TRANSFER_AMOUNT_CAP = 90
+
 function drainEntryFromEffect(effect: SdeEffect, mod: ItemState): DrainEntry | null {
     if (effect.dischargeAttributeID === undefined) return null
-    const discharge = mod.getFinal(effect.dischargeAttributeID, 0)
-    if (discharge <= 0) return null
+    let discharge = mod.getFinal(effect.dischargeAttributeID, 0)
+    if (effect.id === EFFECT_ENERGY_NOSFERATU_LOCAL) {
+        // pyfa's Effect6197 in the 'module' context: force('capacitorNeed', -powerTransferAmount), the local
+        // nos fills the fit's own cap (pyfa assumes a target with more cap).
+        discharge = -mod.getFinal(ATTR_POWER_TRANSFER_AMOUNT_CAP, 0)
+    }
+    if (discharge === 0) return null
     const baseCycleMs = effect.durationAttributeID !== undefined
         ? mod.getFinal(effect.durationAttributeID, 0)
         : 1000  // fallback for no-duration discharge effects
@@ -327,15 +341,16 @@ function drainEntryFromEffect(effect: SdeEffect, mod: ItemState): DrainEntry | n
     // (fit.py __generateDrain). Modules with a long reactivation lockout (Warp
     // Core Stabilizer 150 s, MJD, cloaks) drain far less per second than their
     // bare duration implies; without this we overstate their cap usage ~11×.
-    // Round to an INTEGER millisecond cycle, exactly as pyfa does
-    // (`int(fullCycleTime)` in fit.py __generateDrain). This is load-bearing
+    // TRUNCATE to an INTEGER millisecond cycle, exactly as pyfa does
+    // (`int(fullCycleTime)` in fit.py __generateDrain: a blaster at 1756.78 ms
+    // is 1756, not 1757 — the capacitor graph showed it). This is load-bearing
     // for the sim: the period optimisation takes the LCM of all cycle times,
     // and a fractional cycle (e.g. 7500.0000001 from attribute math) makes the
     // gcd/LCM degenerate into an astronomically large period, so the
     // stable-period early-exit never fires — the sim then runs to t_max and
     // captures a deeper `cap_lowest_pre` than pyfa's early-exit, skewing the
     // reported stable %. Integer cycles keep the LCM (and thus the exit) sane.
-    const cycleMs = Math.round(baseCycleMs + mod.getFinal(ATTR_REACTIVATION_MS, 0))
+    const cycleMs = Math.trunc(baseCycleMs + mod.getFinal(ATTR_REACTIVATION_MS, 0))
     return {
         cycleMs,
         capNeed: discharge,
@@ -360,7 +375,7 @@ function boosterDrainEntry(mod: ItemState): DrainEntry | null {
     if (!charge) return null
     const capNeed = mod.getFinal(ATTR_CAPACITOR_NEED, 0)
     const inject  = charge.getFinal(ATTR_CAPACITOR_BONUS, 0)
-    const cycleMs = Math.round(mod.getFinal(ATTR_DURATION_MS, 0))  // integer cycle (see drainEntryFromEffect)
+    const cycleMs = Math.trunc(mod.getFinal(ATTR_DURATION_MS, 0))  // int(fullCycleTime) (see drainEntryFromEffect)
     if (cycleMs <= 0) return null
     let reloadMs = Math.round(mod.getFinal(ATTR_RELOAD_TIME, 0))
     if (reloadMs <= 0) reloadMs = 10_000 // Pyfa default for cap boosters
@@ -399,6 +414,49 @@ interface SimInput {
     peakRechargeRate: number
     drains: DrainEntry[]
     grossDrain: number
+    // Capacitor-graph options (pyfa Fit.getCapSimData: __runCapSim with startingCap, tMax 3600 s,
+    // optimizeRepeats False). Absent = the stats path, unchanged.
+    startCap?: number
+    tMaxMs?: number
+    noOptimizeRepeats?: boolean
+    trace?: CapSimTrace
+}
+
+/** pyfa's sim.saved_changes: cap after every non-regen change (activations, injectors), one point per
+ *  instant (the last write wins), in s and GJ (>= 0). */
+export interface CapSimTrace {
+    times: number[]
+    caps: number[]
+}
+
+function traceRecord(t: CapSimTrace | undefined, tMs: number, cap: number): void {
+    if (!t) return
+    const n = t.times.length
+    if (n > 0 && t.times[n - 1] === tMs) { t.caps[n - 1] = cap; return }
+    t.times.push(tMs)
+    t.caps.push(cap)
+}
+
+/**
+ * pyfa Fit.getCapSimData(startingCap): the simulation behind the capacitor graph (tMax in seconds, no
+ * repeat optimisation). null = no cap-using module (pyfa: empty list, the graph plots regen only).
+ */
+export function runCapSimTrace(ctx: FitContext, dataset: FittingDataset, startCap: number, tMaxSeconds: number): CapSimTrace | null {
+    const ship = ctx.ship
+    const capacity = ship.getFinal(ATTR.CAPACITOR_CAPACITY, 0)
+    const rechargeMs = ship.getFinal(ATTR.CAPACITOR_RECHARGE_RATE, 0)
+    const { drains, totalGrossDrain } = collectDrains(ctx, dataset)
+    if (drains.length === 0 || capacity <= 0 || rechargeMs <= 0) return null
+    const trace: CapSimTrace = { times: [], caps: [] }
+    runCapSim({
+        capacity, rechargeMs, peakRechargeRate: peakRecharge(capacity, rechargeMs), drains, grossDrain: totalGrossDrain,
+        startCap, tMaxMs: tMaxSeconds * 1000, noOptimizeRepeats: true, trace,
+    })
+    for (let i = 0; i < trace.times.length; i++) {
+        trace.times[i] /= 1000
+        trace.caps[i] = Math.max(0, trace.caps[i])
+    }
+    return trace
 }
 
 /** Min-heap entry mirroring Pyfa's tuple: [t_now, cycleMs, capNeed, shot, clipSize, reloadMs, isInjector]. */
@@ -530,7 +588,7 @@ function runCapSim(inp: SimInput): CapacitorReport {
     }
 
     // Pyfa caps simulation runtime at 6 hours when called from `simulateCap`.
-    const T_MAX = 6 * 60 * 60 * 1000
+    const T_MAX = inp.tMaxMs !== undefined && inp.tMaxMs > 0 ? inp.tMaxMs : 6 * 60 * 60 * 1000
     if (disablePeriod) period = T_MAX
 
     // --- Main simulation loop. ---
@@ -538,10 +596,11 @@ function runCapSim(inp: SimInput): CapacitorReport {
     const awaitingInjectors: AwaitingInjector[] = []
     let awaitingSnapshot: readonly AwaitingInjector[] = []
 
-    let cap = capCapacity
-    let capLow = capCapacity
-    let capLowPre = capCapacity
-    let capWrap = capCapacity
+    const start = inp.startCap !== undefined ? inp.startCap : capCapacity
+    let cap = start
+    let capLow = start
+    let capLowPre = start
+    let capWrap = start
     let tWrap = period
     let tLast = 0
 
@@ -564,7 +623,7 @@ function runCapSim(inp: SimInput): CapacitorReport {
                 // History repeats — if cap is at least as high as last
                 // period AND the awaiting injector multiset matches, the
                 // setup is stable.
-                if (cap >= capWrap && awaitingMatches(awaitingInjectors, awaitingSnapshot)) {
+                if (!inp.noOptimizeRepeats && cap >= capWrap && awaitingMatches(awaitingInjectors, awaitingSnapshot)) {
                     break
                 }
                 capWrap = Math.round(cap * 10) / 10  // 1 decimal stability precision
@@ -601,6 +660,7 @@ function runCapSim(inp: SimInput): CapacitorReport {
                     awaitingInjectors.splice(useIdx, 1)
                     cap -= inj[1]
                     if (cap > capCapacity) cap = capCapacity
+                    traceRecord(inp.trace, tNow, cap)
                     let injTNow = tNow + inj[0]
                     let injShot = inj[2] + 1
                     if (inj[3] && injShot % inj[3] === 0) {
@@ -614,6 +674,7 @@ function runCapSim(inp: SimInput): CapacitorReport {
             // Apply this activation.
             cap -= capNeed
             if (cap > capCapacity) cap = capCapacity
+            traceRecord(inp.trace, tNow, cap)
 
             if (cap < capLow) {
                 if (cap < 0.0) break  // unstable
@@ -638,6 +699,7 @@ function runCapSim(inp: SimInput): CapacitorReport {
                 awaitingInjectors.splice(bestIdx, 1)
                 cap -= inj[1]
                 if (cap > capCapacity) cap = capCapacity
+                traceRecord(inp.trace, tNow, cap)
                 let injTNow = tNow + inj[0]
                 let injShot = inj[2] + 1
                 if (inj[3] && injShot % inj[3] === 0) {

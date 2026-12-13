@@ -23,6 +23,7 @@ import {
     ACTIVATION_EFFECT_ID,
     LEGACY_HANDLED_EFFECT_IDS,
 } from '../src/index'
+import { SYSTEM_EFFECT_NO_PYFA_HANDLER, systemEffectHasRow } from '../src/modifierEngine'
 
 /** SDE marker effects: empty modifierInfo by design because they're dispatch
  *  flags consumed by non-modifier engine paths (slot routing in `engine.ts`,
@@ -202,4 +203,27 @@ if (trulySilent.length === 0) {
     }
     if (trulySilent.length > 60) console.log(`... ${trulySilent.length - 60} more`)
     process.exitCode = 1
+}
+
+// Beacons (system-effects.json) never reach the modifierInfo dispatcher: every
+// effect on them needs SYSTEM_EFFECT_ROWS (port of pyfa's handlers) or an entry in
+// SYSTEM_EFFECT_NO_PYFA_HANDLER, else a new CCP beacon effect would go silent.
+// Twin of the Go TestSystemEffectCoverage.
+{
+    const beacons = JSON.parse(readFileSync(join(BUNDLE_ROOT, 'types', 'system-effects.json'), 'utf8')) as Record<string, TypeRow>
+    const exempt = new Set<number>(SYSTEM_EFFECT_NO_PYFA_HANDLER)
+    const missing: string[] = []
+    for (const t of Object.values(beacons)) {
+        for (const e of t.effects ?? []) {
+            if (!systemEffectHasRow(e.id) && !exempt.has(e.id)) missing.push(`beacon ${t.id} (${t.name}): effect ${e.id}`)
+        }
+    }
+    console.log()
+    if (missing.length === 0) {
+        console.log('OK — every beacon effect has a SYSTEM_EFFECT_ROWS entry or a documented pyfa-less exemption.')
+    } else {
+        console.log('GAPS — beacon effects with no SYSTEM_EFFECT_ROWS entry:')
+        for (const m of missing) console.log(`  - ${m}`)
+        process.exitCode = 1
+    }
 }
