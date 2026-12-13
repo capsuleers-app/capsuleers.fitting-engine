@@ -646,3 +646,22 @@ function scaledDamage(d: WeaponDamageComponents, factor: number): WeaponDamageCo
         total: d.total * factor,
     }
 }
+
+/** One module's contribution before the breakdown groups it, for the damage graphs (src/graphs). null =
+ *  not a weapon. Twin of derived.WeaponContributionOf. */
+export function weaponContributionOf(module: ItemState, ctx: FitContext, dataset: FittingDataset): WeaponContribution | null {
+    return weaponContributionFor(module, ctx, dataset)
+}
+
+/** One drone stack's contribution with countActive drones active. */
+export function droneContributionOf(drone: ItemState, countActive: number, ctx: FitContext, dataset: FittingDataset): WeaponContribution | null {
+    return droneContributionFor(drone, countActive, ctx, dataset)
+}
+
+/** The reload pyfa's effects set by hand (module.reloadTime = 1000) when the module has no attribute; 0 otherwise. */
+export function legacyReloadMs(module: ItemState): number {
+    for (const eid of LEGACY_RELOAD_1S_EFFECT_IDS) {
+        if (module.effectIDs.has(eid)) return 1000
+    }
+    return 0
+}

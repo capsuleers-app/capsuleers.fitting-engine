@@ -153,6 +153,8 @@ export interface SdeType {
     mass?: number
     volume?: number
     capacity?: number
+    /** m — type field like mass (SDE types.jsonl), read by the graphs (ship/drone radius). */
+    radius?: number
     portionSize?: number
     basePrice?: number
     attributes: Array<{ id: number; v: number }>

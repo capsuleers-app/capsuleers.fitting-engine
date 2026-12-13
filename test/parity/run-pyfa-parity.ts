@@ -17,7 +17,8 @@
  *
  * Then the parity-ext suite (test/parity-ext/scenarios.mjs): hand-written scenarios (overheat, system
  * effects, …) vs the pyfa values committed in fixtures-ext.json, with its own gate line
- * `Summary ext: N passed, 0 failed.` (the Go twin runs it as TestParityExt).
+ * `Summary ext: N passed, 0 failed.` (the Go twin runs it as TestParityExt), and the graph suite
+ * (test/parity-ext/graphs.mjs): `Summary ext-graphs: N passed, 0 failed, M pending-data.` (TestParityGraphs).
  *
  * Adding a new fit: drop a screenshot in `.test/pyfa/<shipname>.png`,
  * extract the EFT + Pyfa numbers, and append a new entry to `fixtures.json` (and to the Go twin's).
@@ -28,6 +29,7 @@
 // (data/). Imports are relative to src/ so `tsx` runs it without a build.
 import {
     computeFit,
+    computeGraph,
     DAMAGE_PROFILE_PRESETS,
     verifyLegacyEffectIds,
     type Fit,
@@ -40,6 +42,8 @@ import { fileURLToPath } from 'node:url'
 import { dirname, resolve } from 'node:path'
 // @ts-ignore -- plain .mjs shared with the diff harness, no type declarations
 import { runParityExt } from '../parity-ext/scenarios.mjs'
+import { runParityGraphs } from '../parity-ext/graphs.mjs'
+import { floatUnerr } from '../../src/graphs/damage'
 
 // ---------------------------------------------------------------------------
 // Skill profile builder: All-V across every skill in the bucket.
@@ -291,7 +295,28 @@ async function main() {
     for (const f of ext.failures) console.log(`  ✗ ext ${f}`)
     for (const p of ext.pending) console.log(`  · ext pending: ${p}`)
     console.log(`Summary ext: ${ext.passed} passed, ${ext.failed} failed.`)
-    process.exit(totalFailed === 0 && ext.failed === 0 && ext.passed > 0 ? 0 : 1)
+
+    // parity-ext graphs (test/parity-ext/graphs.mjs): the engine's graph series vs pyfa's getters.
+    const graphs = runParityGraphs({
+        root: resolve(dirname(fileURLToPath(import.meta.url)), '../..'), computeGraph, dataset, skillProfile,
+        damageProfile: DAMAGE_PROFILE_PRESETS.find(p => p.name === 'Uniform') ?? null,
+    })
+    // floatUnerr vs Python's (eos.utils.float) on the Go twin's vectors (internal/graphs TestFloatUnerr):
+    // denormals included, which a decimal formatting path would zero.
+    const FLOAT_UNERR_VECTORS: Array<[number, number]> = [
+        [3.7e-315, 3.7e-315], [1.387642056e-315, 1.387642e-315], [6.407125e-311, 6.407125e-311], [4.11e-321, 4.11e-321],
+        [260.3300112393059, 260.33], [0.30000000000000004, 0.3], [1.3386823456e-05, 1.338682e-05], [1e-05, 1e-05],
+        [123456789.123, 123456800.0], [-0.5359109999999996, -0.535911], [1.5e-323, 1.5e-323], [1.0, 1.0], [0, 0],
+    ]
+    for (const [v, want] of FLOAT_UNERR_VECTORS) {
+        const got = floatUnerr(v)
+        if (got !== want) { graphs.failed++; graphs.failures.push(`floatUnerr(${v}) = ${got}, pyfa ${want}`) }
+    }
+    console.log('')
+    for (const f of graphs.failures) console.log(`  ✗ ext-graphs ${f}`)
+    for (const p of graphs.pending) console.log(`  · ext-graphs pending-data: ${p}`)
+    console.log(`Summary ext-graphs: ${graphs.passed} passed, ${graphs.failed} failed, ${graphs.pending.length} pending-data.`)
+    process.exit(totalFailed === 0 && ext.failed === 0 && ext.passed > 0 && graphs.failed === 0 && graphs.passed > 0 ? 0 : 1)
 }
 
 main().catch(err => {

@@ -22,6 +22,9 @@ capacitor, navigation, targeting, fitting, projected, structure).
 
 ## Source architecture (`src/`)
 
+- `graphs/` — `computeGraph` (fit-tool graphs as sampled series, ports of pyfa's graph getters; shape,
+  units and parity in `docs/claude/graphs.md`). Reads `applyModifiers` (the item graph `computeFit`
+  snapshots); never changes `ComputedFit`.
 - `engine.ts` — `computeFit` orchestrator: applies the system effect (beacon, pyfa runTime 'early': before
   whatever reads the attributes it touches, e.g. Red Giant overload*) → skills → ship → subsystems →
   implants/boosters (peer, then outgoing) → modules' `earliest` pass → charges

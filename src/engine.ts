@@ -162,8 +162,9 @@ export interface ComputeFitOptions {
     projectedFits?: ProjectedFit[]
 }
 
-/** The fit after every modifier (Go: engine.FitState). */
-interface FitState {
+/** The modified item graph of a fit, before any derived stat (Go: engine.FitState, engine.ApplyModifiers).
+ *  computeFit snapshots and derives from it; computeGraph (src/graphs) reads it directly. */
+export interface FitState {
     ctx: FitContext
     ship: ItemState
     modules: ItemState[]
@@ -174,6 +175,9 @@ interface FitState {
     /** Remote repairs received from the projected sources (derived.incomingReps). */
     incomingReps: IncomingRep[]
 }
+
+/** computeGraph's name for FitState. */
+export type AppliedFit = FitState
 
 /** An active projected fit, already computed. */
 interface ProjectedFitState {
@@ -287,7 +291,7 @@ export function computeFit(
 }
 
 /** First half of computeFit: builds the items and applies every modifier, up to the projection reports. */
-function applyModifiers(
+export function applyModifiers(
     fit: Fit,
     dataset: FittingDataset,
     opts: ComputeFitOptions,

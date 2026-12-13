@@ -680,6 +680,16 @@ def main():
         ext_fixtures(payload)
         return
 
+    if isinstance(payload, dict) and payload.get("op") == "graph-fixtures":
+        graph_fixtures(payload)
+        return
+
+    # `{"op": "graph", "scenarios": [...]}`: the same series as graph-fixtures,
+    # as a JSON array, errors reported per request instead of aborting.
+    if isinstance(payload, dict) and payload.get("op") == "graph":
+        json.dump([graph_spec(sc, req) for sc in payload["scenarios"] for req in sc["requests"]], sys.stdout)
+        return
+
     if isinstance(payload, dict) and payload.get("op") == "selftest":
         json.dump(selftest(), sys.stdout)
         return
@@ -884,6 +894,185 @@ def selftest():
             failed.append("%s: %r" % (g, e))
     check("graphs/data/*/getter.py import headless", not failed, failed or graphs)
     return {"ok": all(c["ok"] for c in checks), "checks": checks}
+
+
+# ---------------------------------------------------------------------------
+# Graphs (SITE-230 §B): pyfa's own graphs/data/*/getter.py, run headless.
+#
+# A request is the engine's GraphRequest (docs/claude/graphs.md), in BASE units
+# (s, m, m/s, GJ, HP, kg): exactly the values pyfa's FitGraph hands its getters
+# AFTER `_normalizeMain/_normalizeMisc` and `_limitMain/_limitMisc`. The getter
+# classes are instantiated directly with a minimal stand-in for the FitGraph
+# (the caches the getters read); graph.py itself is never imported (wx, GUI).
+# Copied from graph.py, as declared there: the limiters (clamps of the x range
+# and of a few params) and the GUI defaults of the optional params.
+_GRAPH_GETTERS = {
+    ("capacitor", "time", "capAmount"): ("fitCapacitor", "Time2CapAmountGetter"),
+    ("capacitor", "time", "capRegen"): ("fitCapacitor", "Time2CapRegenGetter"),
+    ("capacitor", "capAmount", "capAmount"): ("fitCapacitor", "CapAmount2CapAmountGetter"),
+    ("capacitor", "capAmount", "capRegen"): ("fitCapacitor", "CapAmount2CapRegenGetter"),
+    ("shieldRegen", "time", "shieldAmount"): ("fitShieldRegen", "Time2ShieldAmountGetter"),
+    ("shieldRegen", "time", "shieldRegen"): ("fitShieldRegen", "Time2ShieldRegenGetter"),
+    ("shieldRegen", "shieldAmount", "shieldAmount"): ("fitShieldRegen", "ShieldAmount2ShieldAmountGetter"),
+    ("shieldRegen", "shieldAmount", "shieldRegen"): ("fitShieldRegen", "ShieldAmount2ShieldRegenGetter"),
+    ("lockTime", "tgtSigRad", "time"): ("fitLockTime", "TgtSigRadius2LockTimeGetter"),
+    ("mobility", "time", "speed"): ("fitMobility", "Time2SpeedGetter"),
+    ("mobility", "time", "distance"): ("fitMobility", "Time2DistanceGetter"),
+    ("mobility", "time", "momentum"): ("fitMobility", "Time2MomentumGetter"),
+    ("mobility", "time", "bumpSpeed"): ("fitMobility", "Time2BumpSpeedGetter"),
+    ("mobility", "time", "bumpDistance"): ("fitMobility", "Time2BumpDistanceGetter"),
+    ("warpTime", "distance", "time"): ("fitWarpTime", "Distance2TimeGetter"),
+}
+for _x, _xn in (("distance", "Distance"), ("time", "Time"), ("tgtSpeed", "TgtSpeed"), ("tgtSigRad", "TgtSigRadius")):
+    for _y, _yn in (("dps", "Dps"), ("volley", "Volley"), ("damage", "InflictedDamage")):
+        _GRAPH_GETTERS[("damage", _x, _y)] = ("fitDamageStats", "%s2%sGetter" % (_xn, _yn))
+
+_GRAPH_SETTINGS_DEFAULT = {"mobileDroneMode": "auto", "ignoreDCR": False, "ignoreResists": True,
+                           "ignoreLockRange": True, "applyProjected": True}
+
+
+class _GraphStandIn:
+    """What a getter reads from its FitGraph: the per-graph caches (fresh per request)."""
+
+    def __init__(self, graph):
+        if graph == "warpTime":
+            from graphs.data.fitWarpTime.cache import SubwarpSpeedCache
+            self._subspeedCache = SubwarpSpeedCache()
+        if graph == "damage":
+            from graphs.data.fitDamageStats.cache import ProjectedDataCache, TimeCache
+            self._timeCache = TimeCache()
+            self._projectedCache = ProjectedDataCache()
+
+
+def _graph_settings(req):
+    from service.settings import GraphSettings
+    from service.const import GraphDpsDroneMode
+    s = dict(_GRAPH_SETTINGS_DEFAULT)
+    s.update(req.get("settings") or {})
+    gs = GraphSettings.getInstance()
+    for k in ("ignoreDCR", "ignoreResists", "ignoreLockRange", "applyProjected"):
+        gs.set(k, bool(s[k]))
+    gs.set("mobileDroneMode", getattr(GraphDpsDroneMode, s["mobileDroneMode"]))
+
+
+def _clamp(v, lo, hi):
+    if v is None:
+        return None
+    return min(max(v, lo), hi)
+
+
+def _graph_json_num(v):
+    import math
+    if v is None:
+        return None
+    v = float(v)
+    return v if math.isfinite(v) else None
+
+
+def graph_points(fit, req):
+    """Total series of one GraphRequest, as pyfa's getter returns it: {"xs", "ys"}."""
+    import math
+    import eos.config
+    from eos.saveddata.targetProfile import TargetProfile
+    from graphs.wrapper import SourceWrapper, TargetWrapper
+    graph, xp, yp = req["graph"], req["x"], req["y"]
+    key = (graph, xp, yp)
+    if key not in _GRAPH_GETTERS:
+        raise ValueError("no pyfa getter for %r" % (key,))
+    for g in ("fitCapacitor", "fitShieldRegen", "fitLockTime", "fitMobility", "fitWarpTime", "fitDamageStats"):
+        gui_graph_getter(g)
+    pkg, cls = _GRAPH_GETTERS[key]
+    getter = getattr(gui_graph_getter(pkg), cls)(graph=_GraphStandIn(graph))
+    fit.calculateModifiedAttributes()
+    S = fit.ship.getModifiedItemAttr
+    p = req.get("params") or {}
+    src = SourceWrapper(fit, None)
+    tgt = None
+    lo, hi = float(req["range"][0]), float(req["range"][1])
+    misc = {}
+    if graph == "capacitor":
+        cap = S("capacitorCapacity")
+        t0 = p.get("capAmountT0")
+        misc = {"capAmountT0": _clamp(cap if t0 is None else t0, 0, cap),
+                "useCapsim": p.get("useCapsim", True)}
+        lims = (0, 3600) if xp == "time" else (0, cap)
+    elif graph == "shieldRegen":
+        shield = S("shieldCapacity")
+        misc = {"shieldAmountT0": _clamp(p.get("shieldAmountT0") or 0, 0, shield)}
+        lims = (-math.inf, math.inf) if xp == "time" else (0, shield)
+    elif graph == "lockTime":
+        lims = (1, math.inf)
+    elif graph == "mobility":
+        misc = {"tgtMass": p.get("tgtMass", 1300e6), "tgtInertia": p.get("tgtInertia", 0.015)}
+        lims = (-math.inf, math.inf)
+    elif graph == "warpTime":
+        lims = (0, fit.maxWarpDistance * 149597870700)
+    else:  # damage
+        _graph_settings(req)
+        eos.config.settings["globalDefaultSpoolupPercentage"] = 1.0  # = DisintegratorSpoolPercent default of the engines
+        t = req.get("target") or {}
+        res = t.get("resists") or {}
+        prof = TargetProfile(
+            emAmount=res.get("em", 0), thermalAmount=res.get("thermal", 0),
+            kineticAmount=res.get("kinetic", 0), explosiveAmount=res.get("explosive", 0),
+            maxVelocity=t.get("maxVelocity"), signatureRadius=t.get("signatureRadius"),
+            radius=t.get("radius"), hp=t.get("hp"))
+        tgt = TargetWrapper(prof, None, None)
+        tm = p.get("time")
+        misc = {"time": _clamp(tm, 0, 2500), "distance": p.get("distance"),
+                "tgtSpeed": p.get("tgtSpeed", tgt.getMaxVelocity()),
+                "tgtAngle": p.get("tgtAngle", 0), "atkSpeed": p.get("atkSpeed", 0),
+                "atkAngle": p.get("atkAngle", 0)}
+        if p.get("tgtSigRad") is not None:
+            misc["tgtSigRad"] = p["tgtSigRad"]
+        lims = (0, 2500) if xp == "time" else (-math.inf, math.inf)
+    xr = (_clamp(lo, *lims), _clamp(hi, *lims))
+    xs, ys = getter.getRange(xRange=xr, miscParams=misc, src=src, tgt=tgt)
+    return {"xs": [_graph_json_num(x) for x in xs], "ys": [_graph_json_num(y) for y in ys]}
+
+
+def graph_spec(sc, req):
+    rec = {"id": sc.get("id"), "graph": req.get("id")}
+    linked = []
+    try:
+        fit, dropped = build_fit(sc)
+        linked = link_fits(fit, sc, dropped)
+        rec.update(graph_points(fit, req["request"]))
+        rec["ok"] = True
+        if dropped:
+            rec["dropped"] = dropped
+    except Exception as e:  # noqa: BLE001
+        import traceback
+        rec["ok"] = False
+        rec["error"] = repr(e)
+        rec["trace"] = traceback.format_exc()
+    finally:
+        unlink_fits(linked)
+    return rec
+
+
+def graph_fixtures(payload):
+    """`{"op": "graph-fixtures", "pyfaRef": "...", "scenarios": [...]}` writes
+    test/parity-ext/fixtures-graphs.json: for every graph scenario (a fit-spec
+    plus `requests: [{id, request}]`), the total series pyfa's getter returns.
+    Like ext-fixtures, the bytes are written here (identical in the two repos)
+    and a scenario pyfa cannot build or plot aborts the run."""
+    fixtures = []
+    for sc in payload["scenarios"]:
+        for req in sc["requests"]:
+            rec = graph_spec(sc, req)
+            if not rec.get("ok") or rec.get("dropped"):
+                sys.stderr.write("[oracle] graph %s/%s not computable at this pin: %s\n%s"
+                                 % (sc.get("id"), req.get("id"), rec.get("error") or rec.get("dropped"),
+                                    rec.get("trace", "")))
+                sys.exit(3)
+            fixtures.append({"id": sc["id"], "graph": req["id"], "xs": rec["xs"], "ys": rec["ys"]})
+    doc = {
+        "generatedBy": "oracle/pyfa_oracle.py op graph-fixtures (go run ./tools/diff -write-graphs | npm run diff -- --write-graphs); do not edit",
+        "pyfaRef": payload.get("pyfaRef"),
+        "fixtures": fixtures,
+    }
+    sys.stdout.write(json.dumps(doc, indent=1) + "\n")
 
 
 if __name__ == "__main__":

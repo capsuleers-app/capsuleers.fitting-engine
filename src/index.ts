@@ -20,6 +20,7 @@ export type * from './types'
 
 // ---- Runtime ----
 export { computeFit, type ComputeFitOptions } from './engine'
+export { computeGraph, type GraphRequest, type GraphResult, type GraphParams, type GraphTarget, type GraphResists, type GraphSettings, type GraphSeries, type GraphMarker } from './graphs'
 export { parseEft, type EftParseResult, buildNameIndex } from './eft/parser'
 export { formatEft } from './eft/format'
 export { formatDna, formatMultibuy, formatTypeIds } from './export'
