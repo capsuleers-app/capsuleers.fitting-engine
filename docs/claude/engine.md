@@ -22,7 +22,11 @@ capacitor, navigation, targeting, fitting, projected, structure).
 
 ## Source architecture (`src/`)
 
-- `engine.ts` — `computeFit` orchestrator: applies skills → ship → subsystems →
+- `graphs/` — `computeGraph` (fit-tool graphs as sampled series, ports of pyfa's graph getters; shape,
+  units and parity in `docs/claude/graphs.md`). Reads `applyModifiers` (the item graph `computeFit`
+  snapshots); never changes `ComputedFit`.
+- `engine.ts` — `computeFit` orchestrator: applies the system effect (beacon, pyfa runTime 'early': before
+  whatever reads the attributes it touches, e.g. Red Giant overload*) → skills → ship → subsystems →
   implants/boosters (peer, then outgoing) → modules' `earliest` pass → charges
   (BEFORE their parent module, so scripts/crystals land first) → modules →
   drones → fighters → mode → legacy handlers → derive stats. Reads are EAGER
@@ -32,12 +36,21 @@ capacitor, navigation, targeting, fitting, projected, structure).
   `runTime='earliest'`, the Rig Synchronizer set count) runs for all modules
   first, so module order cannot change a synchronizer's bonus. Command bursts run BEFORE the
   propmods (Rapid Deployment feeds velocity), one entry per warfareBuffID like pyfa's
-  `addCommandBonus`. Overload: ONLY the category-5 dogma effects (`appliesAtState`), no legacy
+  `addCommandBonus`, in order command fits (`commandFits`, computed first alone by `nestedState`, own skills
+  or All V) → generic links (`commandLinks`, `COMMAND_LINK_DEFS`/`WARFARE_LINK_BASE_VALUES` from
+  commandLink.py) → local bursts. Projection pass: single `projected` sources first (bare items), then
+  `projectedFits` (items of the already-computed source fit, pass `'projected'` = targetID domain only; drones
+  once per active drone and fighters at range 0, modules at `projectionRange`, all × `amount`).
+  `collectIncomingReps` → `derived.incomingReps` (diminishing returns of `_getApplied*Rr`). Contract for the
+  site: `../../docs/claude/fitting-fleet-contract.md`. Overload: ONLY the category-5 dogma effects (`appliesAtState`), no legacy
   handler (it doubled them: overheated MWD +50% +50%). Fixtures and the diff corpus never overheat:
   covered by the Overload cases of `test/smoke-node.mjs`.
 - `modifierEngine.ts` — the dispatcher. `applySourceItem` + `applyOneModifier`
   for SDE `modifierInfo`, ~85 `applyLegacy*` hardcoded handlers, plus the
-  scaling/stacking decision tables:
+  scaling/stacking decision tables. Beacons: `SYSTEM_EFFECT_ROWS` = per-effectID port of pyfa's handlers
+  (receiver, requiresSkill/group/has-attr filter, op, penaltyGroup; the Go twin tests it against the
+  generated stacking registry). AB/MWD velocity: group `postMul:37` like pyfa 6730/6731 (penalised with
+  the Black Hole ×2). Tables:
   - `SHIP_BONUS_SCALING_SKILL` (attr → racial/role skill; per-level hull bonuses
     scale by that skill at the ship-side reader).
   - `SHIP_ROLE_BONUS_ATTRS` (full-value FLAT role/AT/industrial/rookie bonuses —
@@ -79,6 +92,22 @@ capacitor, navigation, targeting, fitting, projected, structure).
   penaltyGroup. Superseded for the penalty decision by `stackingPenalised.ts`;
   the honoured-group set lives in `modifierEngine.ts` and honours everything
   EXCEPT `preMul`, which is measured (8 fixture assertions) rather than assumed.
+- `derived/remoteReps.ts` — outgoing RR (pyfa Module/Drone/Fit.getRemoteReps): pyfa's group list, cycle
+  `rawCycleTime` + `moduleReactivationDelay` (factorReload off), stepped spool `spoolupScale` (attrs
+  2797/2796 — not the legacy `applyLegacyMutadaptiveSpool`, which reads 2767 and is inert), absent
+  attribute = SDE default (`attrOr`). Ship Location* modifiers reach drones/fighters only for the effects
+  pyfa extends to them (`locationTargets`), like `fit.modules.filtered*`.
+- `derived/mining.ts` — mining yield m³/s (pyfa __calculateMining/Fit.calculatemining): yield, drain =
+  yield × (1 + waste), crit on modules only; drones = the whole stack once one is active. Legacy handlers
+  `applyLegacyMiningDrone` (effect 17, miningAmount × 428/100) and `applyLegacyRookieMiningDrone` (5030:
+  in pyfa a boost to the drones' miningAmount, in the SDE to the character's attribute 428).
+  `derived/bombing.ts` — pyfa's Bombing view (GUI code): bombs per damage type and Covert Ops 0..5,
+  Red Giant beacons.
+- `derived/heat.ts` — time to burnout of overheated modules (pyfa Thermodynamics, heat.py, GUI code): rack
+  position from `FitModule.position`, `heatDamage` from the ship's LocationModifiers (they reach the
+  modules, never the hull: Thermodynamics 3196 & co.). `reactiveHardener.ts`: manual RAH/RSH
+  (`FitModule.reactiveResists`, final step of pyfa's 'disable' branch) and `reactiveHardenerResult`.
+  Site contract: docs/claude/heat-rah.md.
 - `derived/` — stat derivations: `offense.ts`, `ehp.ts`, `tank.ts`,
   `capacitor.ts`, `structure.ts`, `application.ts`. The capacitor sim is a
   faithful port of `eos/capSim.py` (integer cycle times → sane LCM/early-exit;
@@ -87,7 +116,11 @@ capacitor, navigation, targeting, fitting, projected, structure).
   per-module drain dedupe — a module pays its activation cap cost ONCE even when
   it carries multiple discharge-bearing effects, mirroring pyfa's per-module
   `capUse`; the lone SDE type that needs this is "Dual Afocal Light Laser I"
-  (6633), the only one with two discharge effects 10+263).
+  (6633), the only one with two discharge effects 10+263); a local nos is a fill
+  (pyfa's 6197 force), and the projected drains of `ctx.incomingCapDrains` come last.
+- `capWarfare.ts` — projected cap warfare = pyfa's `Fit.addDrain` (101 Void bombs, 6184, 6187, 6197, 6216,
+  6434 x squadron, 6477, 6691), collected at step 6 per source and copy; the same number goes to
+  `derived.projected[].perSecond`. A runTime 'normal' single reads the signature without the MWD.
 - `constants.ts` (`ATTR`, `OPERATION_BY_SDE_CODE`, `LEGACY_EFFECT_IDS`,
   `OUT_OF_SCOPE_EFFECT_IDS`), `fitContext.ts`, `itemState.ts`,
   `modifiedAttribute.ts`, `profiles.ts` (damage/target presets, All-V),

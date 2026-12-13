@@ -137,6 +137,7 @@ npm run diff -- --group=Loki       # ships whose group name contains "Loki"
 npm run diff -- --limit=20         # first N ships (fast iteration)
 npm run diff -- --source=scenarios # parity-ext scenarios (test/parity-ext), not part of `all` yet
 npm run diff -- --write-ext        # regenerate test/parity-ext/fixtures-ext.json from the oracle
+npm run diff -- --write-graphs     # regenerate test/parity-ext/fixtures-graphs.json (pyfa graph getters; gate line `Summary ext-graphs:` in test:pyfa)
 npm run diff -- --only=bonused     # one of: bonused | non-bonused | t2 | mixed
 npm run diff -- --stats=offense,defense   # restrict compared stat groups
 npm run diff -- --tol=0.02         # custom relative tolerance (default 0.01)
@@ -199,7 +200,7 @@ parity.**
 - `test/diff/fit-generator.mjs` deterministically builds the 4 synthetic fits
   per ship (bonused / non-bonused / t2 / mixed), seeded by shipTypeID.
 - `test/diff/fit-sources.mjs` builds the workbench + implant corpora.
-- `test/diff/stat-schema.mjs` maps our `derived` block ↔ pyfa accessors + the
+- `test/diff/stat-schema.mjs` maps our `computeFit()` output ↔ pyfa accessors + the
   comparison tolerance.
 - `test/diff/run-diff.mjs` orchestrates, diffs, partitions, reports, sets exit.
 

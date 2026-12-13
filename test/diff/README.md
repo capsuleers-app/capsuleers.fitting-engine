@@ -9,7 +9,7 @@ Three, and the default is only one of them:
 | `generated` (default) | 4 synthetic fits per published ship | 1 720 | `fit-generator.mjs` |
 | `workbench` | 2-3 REAL fits per hull from EVE Workbench | 913 / 328 hulls | `fit-sources.mjs` + `npm run corpus:fetch` |
 | `implants` | every implant SET + ship-affecting booster, drawbacks off AND on | 1 870 | `fit-sources.mjs` |
-| `scenarios` | hand-written parity-ext scenarios (`test/parity-ext/scenarios.json`: overheat, system effects, …); `pending` ones skipped | 9 (+3 pending) | `test/parity-ext/scenarios.mjs` |
+| `scenarios` | hand-written parity-ext scenarios (`test/parity-ext/scenarios.json`: overheat, system effects, …); `pending` ones skipped | 30 (+3 pending) | `test/parity-ext/scenarios.mjs` |
 | `all` | `generated` + `workbench` + `implants` (not `scenarios` yet) | | |
 
 The generated corpus is assembled by OUR OWN slot/charge predicates, so on its

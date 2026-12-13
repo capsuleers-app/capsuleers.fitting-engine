@@ -30,7 +30,10 @@ import { STACKING_PENALTY_GROUPS } from './stackingGroups'
 import type { ItemState } from './itemState'
 import type { FitContext } from './fitContext'
 import { itemRequiresSkill } from './fitContext'
+import { applyManualReactive } from './reactiveHardener'
 import type {
+    CommandBonus,
+    CommandLink,
     FittingDataset,
     ModifierAffliction,
     ModifierOperation,
@@ -144,7 +147,10 @@ function scaleForPipeline(
  * implant or booster — and only then `outgoing`, by which point each implant's
  * bonus attribute already carries the whole set multiplier.
  */
-export type ApplyPass = 'all' | 'peer' | 'outgoing' | 'earliest'
+// 'projected': items of an already-computed projected fit: ONLY the modifiers towards the target
+// (domain targetID), like pyfa which under forceProjected runs only 'projected' effects (no own effects,
+// overheat or charge bonuses, already part of the source fit's own calculation).
+export type ApplyPass = 'all' | 'peer' | 'outgoing' | 'earliest' | 'projected'
 
 /**
  * Effects pyfa runs at `runTime = 'earliest'` — ahead of every other effect of
@@ -213,7 +219,7 @@ export function applySourceItem(
         // via the Projected panel), the corresponding local module effect
         // doesn't fire. Other local items (drones, fighters, implants)
         // are out of scope for ship-mounted prop modules.
-        if (isLocalModule && ctx.stoppedLocalEffectIDs.has(eid)) continue
+        if (isLocalModule && pass !== 'projected' && ctx.stoppedLocalEffectIDs.has(eid)) continue
         // A booster's DRAWBACKS are opt-in and default to off (pyfa:
         // `BoosterSideEffect.active = False`). Applying them unconditionally
         // penalises a pilot who never rolled them — a Strong Blue Pill was
@@ -224,6 +230,7 @@ export function applySourceItem(
         if (!effect) continue
         if (!source.appliesAtState(effect)) continue
         for (const mi of effect.modifierInfo) {
+            if (pass === 'projected' && mi.domain !== 'targetID' && mi.domain !== 'target') continue
             if (pass === 'peer' || pass === 'outgoing') {
                 const peer = isPeerModifier(source, mi, ctx, effect.id)
                 if (pass === 'peer' ? !peer : peer) continue
@@ -329,9 +336,10 @@ export function applyLegacyFighterProjection(
     if (fighter.effectIDs.has(6435)) {
         const pen = fighter.getFinal(ATTR_FIGHTER_WEB_SPEED_PEN, 0)
         if (pen !== 0) {
+            const [srcKind, srcID] = fighter.afflictionSource('fighter')
             ctx.ship.addAffliction(ATTR_MAX_VEL, {
-                sourceKind: 'fighter',
-                sourceID: fighter.id,
+                sourceKind: srcKind,
+                sourceID: srcID,
                 operation: 'PostPercent',
                 value: pen / 100,
                 stackingGroup: `default:${ATTR_MAX_VEL}`,
@@ -413,9 +421,10 @@ export function applyOneModifier(
     // (the Siege Module slows the ship unpenalised while penalising a torpedo's
     // velocity). See computeStackingGroup.
     for (const target of targets) {
+        const [srcKind, srcID] = source.afflictionSource(mapSourceKind(source.kind))
         const affliction: ModifierAffliction = {
-            sourceKind: mapSourceKind(source.kind),
-            sourceID: source.id,
+            sourceKind: srcKind,
+            sourceID: srcID,
             operation: op,
             value,
             stackingGroup: computeStackingGroup(source, mi, dataset, effect, target, ctx),
@@ -1564,7 +1573,10 @@ export function applyLegacyPropMods(ctx: FitContext): void {
             sourceID: mod.id,
             operation: 'PostPercent',
             value: boost,
-            stackingGroup: null,  // prop mods aren't stack-penalised in EVE
+            // pyfa 6730/6731: stackingPenalties=True, penaltyGroup='postMul' ("It is
+            // actually a postMul, see black hole speed interactions"): penalised with
+            // the Black Hole maxVelocityMultiplier (4003).
+            stackingGroup: `postMul:${ATTR_MAX_VELOCITY}`,
         })
 
         // 3) MWD-only: bloom the ship's signature radius. Pyfa-parity:
@@ -1845,6 +1857,9 @@ interface ProjectionDef {
      *  Tracking Computer). Default false (hostile EWAR). Gates on
      *  `disallowAssistance` instead of `disallowOffensiveModifiers`. */
     friendly?: boolean
+    /** Drone effects (6690-6694): no range falloff, full effect when maxRange >= distance (pyfa:
+     *  `if maxRange < (projectionRange or 0): return`). */
+    entity?: boolean
 }
 
 /**
@@ -1984,6 +1999,21 @@ const PROJECTION_EWAR_DEFS: ReadonlyArray<ProjectionDef> = [
             { srcAttr: ATTR_FALLOFF_BONUS,        tgtAttr: ATTR_FALLOFF },
         ],
     },
+    // Drone entity effects (web / paint / damp / track drones).
+    { effectID: 6690, target: { kind: 'ship' }, entity: true, pairs: [{ srcAttr: ATTR_SPEED_FACTOR, tgtAttr: ATTR_MAX_VELOCITY }] },
+    { effectID: 6692, target: { kind: 'ship' }, entity: true, pairs: [{ srcAttr: ATTR_SIGNATURE_RADIUS_BONUS_LEGACY, tgtAttr: ATTR_SIGNATURE_RADIUS }] },
+    { effectID: 6693, target: { kind: 'ship' }, entity: true, pairs: [
+        { srcAttr: ATTR_MAX_TARGET_RANGE_BONUS, tgtAttr: ATTR_MAX_TARGET_RANGE },
+        { srcAttr: ATTR_SCAN_RESOLUTION_BONUS,  tgtAttr: ATTR_SCAN_RESOLUTION },
+    ] },
+    { effectID: 6694,
+      target: { kind: 'modulesRequiringSkill', skillID: SKILL_GUNNERY },
+      entity: true,
+      pairs: [
+          { srcAttr: ATTR_TRACKING_SPEED_BONUS, tgtAttr: ATTR_TRACKING_SPEED },
+          { srcAttr: ATTR_MAX_RANGE_BONUS,      tgtAttr: ATTR_MAX_RANGE },
+          { srcAttr: ATTR_FALLOFF_BONUS,        tgtAttr: ATTR_FALLOFF },
+      ] },
 ]
 
 /**
@@ -2005,7 +2035,8 @@ function applyProjectionEwarEffect(
 ): void {
     const optimal = srcMod.getFinal(ATTR_RANGE_OPTIMAL, 0)
     const falloff = srcMod.getFinal(ATTR_RANGE_FALLOFF, 0)
-    const factor = calculateProjectionRangeFactor(optimal, falloff, distance)
+    let factor = calculateProjectionRangeFactor(optimal, falloff, distance)
+    if (def.entity === true) factor = distance !== undefined && distance !== null && optimal < distance ? 0 : 1
     if (factor === 0) return
 
     // Honour the appropriate gate flag on the target ship. Hostile EWAR
@@ -2017,12 +2048,16 @@ function applyProjectionEwarEffect(
     const pushAffliction = (target: ItemState, srcAttr: number, tgtAttr: number) => {
         const raw = srcMod.getFinal(srcAttr, 0)
         if (raw === 0) return
+        // The attribute's "default" penalty group, like pyfa's handlers (stackingPenalties=True with no
+        // penaltyGroup): the projection is penalised together with the modules and local buffs on the same
+        // attribute (e.g. painter + MWD bloom, Remote Sensor Booster + Sensor Optimization).
+        const [srcKind, srcID] = srcMod.afflictionSource('module')
         target.addAffliction(tgtAttr, {
-            sourceKind: 'module',  // projected hostile module
-            sourceID: srcMod.id,
+            sourceKind: srcKind,
+            sourceID: srcID,
             operation: 'PostPercent',
             value: (raw / 100) * factor,
-            stackingGroup: `proj:${def.effectID}:${tgtAttr}`,
+            stackingGroup: `default:${tgtAttr}`,
         })
     }
 
@@ -2132,6 +2167,52 @@ export function buildRemoteRepReport(
         return { layer: def.layer, perSecond: amount / cycleSec, effectID: def.effectID }
     }
     return null
+}
+
+/** One remote repair received (an entry of pyfa's fit._shieldRr/_armorRr/_hullRr): HP per cycle already
+ *  scaled by range, cycle in seconds; spoolMax/spoolStep only for the Mutadaptive (7166). */
+export interface IncomingRep {
+    layer: 'SHIELD' | 'ARMOR' | 'HULL'
+    amount: number
+    cycleSec: number
+    mutadapt: boolean
+    spoolMax: number
+    spoolStep: number
+}
+
+const NANITE_REPAIR_PASTE_TYPE_ID = 28668
+
+/** The remote-repair entries a projected source adds to the fit, port of the pyfa handlers 6185 (hull),
+ *  6186 (shield), 6188 (armor), 6651 (ancillary armor: x3 with Nanite Repair Paste), 6652 (ancillary
+ *  shield), 6687-6689 (maintenance drones: no falloff, nothing if maxRange < distance), 7166 (Mutadaptive,
+ *  spool). A target with disallowAssistance receives none. */
+export function collectIncomingReps(src: ItemState, distance: number | undefined | null, ctx: FitContext): IncomingRep[] {
+    if (ctx.ship.getFinal(ATTR_DISALLOW_ASSISTANCE, 0) > 0) return []
+    const d = distance ?? undefined
+    const factor = calculateProjectionRangeFactor(src.getFinal(ATTR_RANGE_OPTIMAL, 0), src.getFinal(ATTR_RANGE_FALLOFF, 0), d)
+    const cycle = src.getFinal(ATTR_DURATION_MS, 0) / 1000
+    const out: IncomingRep[] = []
+    const rep = (layer: IncomingRep['layer'], amount: number): IncomingRep =>
+        ({ layer, amount, cycleSec: cycle, mutadapt: false, spoolMax: 0, spoolStep: 0 })
+    if (src.effectIDs.has(6185)) out.push(rep('HULL', src.getFinal(ATTR_HULL_REP_AMOUNT, 0) * factor))
+    if (src.effectIDs.has(6186)) out.push(rep('SHIELD', src.getFinal(ATTR_SHIELD_REP_AMOUNT, 0) * factor))
+    if (src.effectIDs.has(6188)) out.push(rep('ARMOR', src.getFinal(ATTR_ARMOR_REP_AMOUNT, 0) * factor))
+    if (src.effectIDs.has(6651)) {
+        const multiplier = src.charge !== null && src.charge.typeID === NANITE_REPAIR_PASTE_TYPE_ID ? 3 : 1
+        out.push(rep('ARMOR', src.getFinal(ATTR_ARMOR_REP_AMOUNT, 0) * multiplier * factor))
+    }
+    if (src.effectIDs.has(6652)) out.push(rep('SHIELD', src.getFinal(ATTR_SHIELD_REP_AMOUNT, 0) * factor))
+    if (src.effectIDs.has(6687) || src.effectIDs.has(6688) || src.effectIDs.has(6689)) {
+        const inRange = !(d !== undefined && src.getFinal(ATTR_RANGE_OPTIMAL, 0) < d)
+        if (inRange && src.effectIDs.has(6687)) out.push(rep('ARMOR', src.getFinal(ATTR_ARMOR_REP_AMOUNT, 0)))
+        if (inRange && src.effectIDs.has(6688)) out.push(rep('SHIELD', src.getFinal(ATTR_SHIELD_REP_AMOUNT, 0)))
+        if (inRange && src.effectIDs.has(6689)) out.push(rep('HULL', src.getFinal(ATTR_HULL_REP_AMOUNT, 0)))
+    }
+    if (src.effectIDs.has(7166)) {
+        out.push({ layer: 'ARMOR', amount: src.getFinal(ATTR_ARMOR_REP_AMOUNT, 0) * factor, cycleSec: cycle,
+            mutadapt: true, spoolMax: src.getFinal(2797, 0), spoolStep: src.getFinal(2796, 0) })
+    }
+    return out
 }
 
 /** Cap warfare effect IDs — neut (drain), nos (drain w/ refund), RCT
@@ -2541,6 +2622,55 @@ export function applyLegacyMutadaptiveSpool(ctx: FitContext, spoolPercent: numbe
     }
 }
 
+// Effect 5030 shipBonusMiningDroneAmountPercentRookie (Velator, Gnosis, ...): in the SDE it raises the
+// character's miningDroneAmountPercent, in pyfa it is a direct boost to the miningAmount of the drones
+// that require Mining Drone Operation (filteredItemBoost, no stacking).
+const ROOKIE_MINING_DRONE_EFFECT_ID = 5030
+const ATTR_ROOKIE_DRONE_BONUS = 1831
+const SKILL_MINING_DRONE_OPERATION = 3438
+
+/** pyfa Effect5030. */
+export function applyLegacyRookieMiningDrone(ctx: FitContext): void {
+    if (!ctx.ship.effectIDs.has(ROOKIE_MINING_DRONE_EFFECT_ID)) return
+    const bonus = ctx.ship.getFinal(ATTR_ROOKIE_DRONE_BONUS, 0)
+    if (bonus === 0) return
+    for (const d of ctx.drones) {
+        if (!itemRequiresSkill(d, SKILL_MINING_DRONE_OPERATION)) continue
+        d.addAffliction(ATTR_MINING_AMOUNT, {
+            sourceKind: 'ship',
+            sourceID: ctx.ship.id,
+            operation: 'PostPercent',
+            value: bonus / 100,
+            stackingGroup: null,
+        })
+    }
+}
+
+// Effect 17 `mining` of the mining drones (empty modifierInfo in the SDE).
+const MINING_DRONE_EFFECT_ID = 17
+const ATTR_MINING_AMOUNT = 77
+const ATTR_MINING_DRONE_AMOUNT_PERCENT = 428
+
+/** pyfa Effect17: drone miningAmount × miningDroneAmountPercent/100 (passive; nothing when the attribute is
+ *  0). Eager reads: after everything that touches miningDroneAmountPercent. Absent = SDE default (100):
+ *  today no modifier reaches it on drones (the Drone Interfacing skill acts on miningAmount directly in
+ *  the SDE), so the multiplier is 1. */
+export function applyLegacyMiningDrone(ctx: FitContext): void {
+    const def = ctx.dataset?.attributes.get(ATTR_MINING_DRONE_AMOUNT_PERCENT)?.defaultValue ?? 0
+    for (const d of ctx.drones) {
+        if (!d.effectIDs.has(MINING_DRONE_EFFECT_ID)) continue
+        const pct = d.getFinal(ATTR_MINING_DRONE_AMOUNT_PERCENT, def)
+        if (pct === 0 || pct === 100) continue
+        d.addAffliction(ATTR_MINING_AMOUNT, {
+            sourceKind: 'drone',
+            sourceID: d.id,
+            operation: 'PostMul',
+            value: pct / 100,
+            stackingGroup: null,
+        })
+    }
+}
+
 // =============================================================================
 // Doomsday self-effects (effects 6201/6472/6473/6474 + legacy 4489-4492).
 // While active: speedFactor PostPercent on own maxVelocity (negative ==
@@ -2616,19 +2746,38 @@ const OPERATION_BY_DBUFF_NAME: Record<string, ModifierOperation> = {
     PostAssignment: 'PostAssign',
 }
 
-/**
- * Active Command Bursts loaded with a buff charge, applied to the fit that
- * carries them too (as in game). Port of pyfa `Fit.addCommandBonus` +
- * `__runCommandBoosts`: ONE entry per warfareBuffID across the whole fit,
- * replaced only by a strictly larger |value| (first wins ties), so two bursts
- * with the same charge don't add up. Must run BEFORE applyLegacyPropMods:
- * pyfa applies command boosts at the end of the 'normal' runTime and the
- * AB/MWD effects (6730/6731) are runTime 'late', so Rapid Deployment
- * (speedFactor) feeds max velocity.
- */
-export function applyLegacyCommandBursts(ctx: FitContext): void {
-    const bonuses = new Map<number, { value: number; mod: ItemState }>()
-    for (const mod of ctx.modules) {
+/** One entry of pyfa's `Fit.commandBonuses`: buff value and who carries it
+ *  (provenance for `derived.commandBonuses` and the affliction's source). */
+interface CommandBonusEntry {
+    value: number
+    kind: CommandBonus['sourceKind']
+    index: number // into commandLinks / commandFits; -1 for LOCAL
+    sourceID: string
+    affKind: ModifierAffliction['sourceKind']
+    affID: string
+}
+
+/** `Fit.addCommandBonus`: ONE entry per warfareBuffID, replaced only by a
+ *  strictly larger |value| (the first inserted wins ties). */
+function addCommandBonus(bonuses: Map<number, CommandBonusEntry>, buffID: number, b: CommandBonusEntry): void {
+    const prev = bonuses.get(buffID)
+    if (!prev || Math.abs(prev.value) < Math.abs(b.value)) bonuses.set(buffID, b)
+}
+
+/** An ACTIVE, loaded command burst: the module and one (warfareBuffID,
+ *  value), read like pyfa effects 6732-6736 (ID from the charge, value from
+ *  the module). */
+export interface BurstSource {
+    mod: ItemState
+    buffID: number
+    value: number
+}
+
+/** The buffs of the active, loaded command bursts of a module list, in
+ *  module order then warfareBuffN order (pyfa's addCommandBonus order). */
+export function collectBursts(modules: readonly ItemState[]): BurstSource[] {
+    const out: BurstSource[] = []
+    for (const mod of modules) {
         if (mod.state !== 'ACTIVE' && mod.state !== 'OVERLOAD') continue
         let isBurst = false
         for (const eid of COMMAND_BURST_EFFECT_IDS) {
@@ -2645,17 +2794,131 @@ export function applyLegacyCommandBursts(ctx: FitContext): void {
             if (buffID === 0) continue
             const value = mod.getFinal(valueAttr, 0)
             if (value === 0) continue
-            const prev = bonuses.get(buffID)
-            if (!prev || Math.abs(prev.value) < Math.abs(value)) bonuses.set(buffID, { value, mod })
+            out.push({ mod, buffID, value })
         }
     }
-    for (const [buffID, b] of bonuses) applyCommandBuff(buffID, b.value, b.mod, ctx)
+    return out
+}
+
+/** The bursts of a command fit (commandFits[index]) already computed with its own skills. */
+export interface CommandFitBursts {
+    index: number
+    bursts: BurstSource[]
+}
+
+/**
+ * Command buffs on the fit, port of pyfa `Fit.addCommandBonus` +
+ * `__applyCommandLinks` + `__runCommandBoosts`. Insertion order as pyfa:
+ * (1) the active command fits (computed first, CalcType.COMMAND), (2) the
+ * active generic links, (3) the local bursts (active Command Bursts loaded
+ * with a buff charge, applied to the fit that carries them too, as in game).
+ * Two bursts with the same charge don't add up. Must run BEFORE
+ * applyLegacyPropMods: pyfa applies command boosts at the end of the 'normal'
+ * runTime and the AB/MWD effects (6730/6731) are runTime 'late', so Rapid
+ * Deployment (speedFactor) feeds max velocity. Returns the applied buffs
+ * (`derived.commandBonuses`).
+ */
+export function applyLegacyCommandBursts(
+    ctx: FitContext,
+    fits: readonly CommandFitBursts[] = [],
+    links: readonly CommandLink[] = [],
+): CommandBonus[] {
+    const bonuses = new Map<number, CommandBonusEntry>()
+    for (const f of fits) {
+        for (const b of f.bursts) {
+            addCommandBonus(bonuses, b.buffID, {
+                value: b.value, kind: 'FIT', index: f.index, sourceID: b.mod.id,
+                affKind: 'fleet', affID: `fit:${f.index}:${b.mod.id}`,
+            })
+        }
+    }
+    links.forEach((link, i) => {
+        if (!link.active) return
+        const def = COMMAND_LINK_DEFS.get(link.linkType)
+        if (!def) return // pyfa: "Unknown command link type", no buff
+        const multiplier = commandLinkMultiplier(link.strength, link.mindlink)
+        for (const buffID of def) {
+            const base = WARFARE_LINK_BASE_VALUES.get(buffID)
+            if (base === undefined) continue
+            addCommandBonus(bonuses, buffID, {
+                value: base * multiplier, kind: 'LINK', index: i, sourceID: link.linkType,
+                affKind: 'fleet', affID: `link:${i}`,
+            })
+        }
+    })
+    for (const b of collectBursts(ctx.modules)) {
+        addCommandBonus(bonuses, b.buffID, {
+            value: b.value, kind: 'LOCAL', index: -1, sourceID: b.mod.id, affKind: 'module', affID: b.mod.id,
+        })
+    }
+    const applied: CommandBonus[] = []
+    for (const [buffID, b] of bonuses) {
+        applyCommandBuff(buffID, b.value, b.affKind, b.affID, ctx)
+        applied.push({
+            warfareBuffID: buffID, value: b.value, sourceKind: b.kind,
+            sourceIndex: b.index >= 0 ? b.index : null, sourceID: b.sourceID,
+        })
+    }
+    return applied
+}
+
+// Generic command links: port of pyfa `eos/saveddata/commandLink.py`
+// (COMMAND_LINK_DEFS, WARFARE_LINK_BASE_VALUES, getLinkMultiplier). Twin of
+// commandLinkDefs in Go. "all" = sorted union of the "<category>_all" buffs.
+const COMMAND_LINK_DEFS: ReadonlyMap<string, readonly number[]> = new Map<string, readonly number[]>([
+    ['shield_all', [10, 11, 12]],
+    ['shield_harmonizing', [10]],
+    ['shield_active', [11]],
+    ['shield_extension', [12]],
+    ['armor_all', [13, 14, 15]],
+    ['armor_energizing', [13]],
+    ['armor_rapid', [14]],
+    ['armor_reinforcement', [15]],
+    ['skirmish_all', [20, 60, 21, 22]],
+    ['skirmish_evasive', [20, 60]],
+    ['skirmish_interdiction', [21]],
+    ['skirmish_rapid', [22]],
+    ['information_all', [16, 26, 17, 18, 19]],
+    ['info_sensor', [16, 26]],
+    ['info_superiority', [17]],
+    ['info_hardening', [18, 19]],
+    ['expedition_all', [2464, 2465, 2466, 2468, 2481]],
+    ['expedition_pinpointing', [2466, 2481]],
+    ['expedition_reach', [2465]],
+    ['expedition_strength', [2464, 2468]],
+    ['mining_all', [23, 24, 25]],
+    ['mining_field', [23]],
+    ['mining_optimization', [24]],
+    ['mining_preservation', [25]],
+    ['all', [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 60, 2464, 2465, 2466, 2468, 2481]],
+])
+
+/** buffID → base value (pyfa: the live command burst charges' warfareBuffXMultiplier). */
+const WARFARE_LINK_BASE_VALUES: ReadonlyMap<number, number> = new Map([
+    [10, -8.0], [11, -8.0], [12, 8.0],
+    [13, -8.0], [14, -8.0], [15, 8.0],
+    [20, -6.0], [60, -6.0], [21, 12.0], [22, 12.0],
+    [16, 9.0], [26, 18.0], [17, 9.0], [18, 18.0], [19, -9.0],
+    [2464, 8.0], [2465, 20.0], [2466, -8.0], [2468, 8.0], [2481, -8.0],
+    [23, 40.0], [24, -15.0], [25, -15.0],
+])
+
+/** The accepted `linkType` keys, in pyfa's order. */
+export const COMMAND_LINK_TYPES: readonly string[] = [...COMMAND_LINK_DEFS.keys()]
+
+/** pyfa getLinkMultiplier: max skills (×1.5) × T2 burst (×1.25) × hull bonus
+ *  (strength %/level at level V) × mindlink (×1.25), same multiplication order. */
+export function commandLinkMultiplier(strength: number, mindlink: boolean): number {
+    const shipMultiplier = 1.0 + (strength / 100.0) * 5
+    const mindlinkMultiplier = mindlink ? 1.25 : 1.0
+    return 1.5 * 1.25 * shipMultiplier * mindlinkMultiplier
 }
 
 function applyCommandBuff(
     buffID: number,
     value: number,
-    sourceMod: ItemState,
+    affKind: ModifierAffliction['sourceKind'],
+    affID: string,
     ctx: FitContext,
 ): void {
     const dbuff = ctx.dataset.dbuffCollections.get(buffID)
@@ -2710,8 +2973,8 @@ function applyCommandBuff(
     // PostPercent modifiers, drastically over-tanking the resists
     // (Legion fixture: 2-3 pp overshoot per damage type).
     const affliction = (operation: ModifierOperation, attrID: number) => ({
-        sourceKind: 'module' as const,
-        sourceID: sourceMod.id,
+        sourceKind: affKind,
+        sourceID: affID,
         operation,
         value: scaledValue,
         stackingGroup: `default:${attrID}`,
@@ -2759,222 +3022,319 @@ function applyCommandBuff(
 }
 
 // =============================================================================
-// System Effects (Pyfa effect 4728 + the per-class wormhole effect
-// handlers). Effect Beacons in group 920 — Incursion / Triglavian /
-// Drifter / Wormhole class effects / Pochven Metaliminal storms /
-// Drifter Incursion victories / system-wide warp speed bonus / etc. —
-// are passive, system-wide modifiers that affect MANY stats besides
-// resistances: signature radius, capacitor recharge, weapon damage,
-// turret tracking, missile velocity & explosion radius, smartbomb
-// damage & range, EWAR strength, drone speed & damage, shield
-// capacity, armor HP, agility, warp speed, scan resolution, sensor
-// strength, heat damage and overload bonuses.
+// System Effects — Effect Beacons (group 920: wormhole class effects,
+// Incursion, Triglavian, Drifter, Metaliminal storms, warp speed bonus…).
 //
-// The user picks one beacon via the UI (the `systemEffectTypeID`
-// option); the engine reads every dogma attribute on the beacon type
-// and applies the corresponding affliction(s) per the spec table
-// below. All system-effect afflictions bypass stacking penalty
-// (`stackingGroup: null`) — Pyfa-parity, since they're system-wide
-// passive auras and don't compete with module-stacked bonuses.
-//
-// Spec rows are derived from Pyfa source naming conventions:
-//   - `*Multiplier` attrs store a literal multiplier (e.g. 1.3 → ×1.3)
-//     applied as PostMul.
-//   - `*Bonus` attrs store a percent (e.g. -15 → -15%), applied as
-//     PostPercent with `value / 100` so `-15` becomes `× 0.85`.
-//   - `*Add` attrs apply as ModAdd with the literal value.
+// Literal port of Pyfa's `eos/effects.py` handlers, keyed by effectID: pyfa
+// adds the beacon as a projected module and runs its effects at runTime
+// 'early'; one handler call = one row below, in the same order. Receiver:
+// ship (fit.ship), modules (fit.modules.filteredItem*), charges
+// (filteredCharge*: module with a charge, filter on the charge), drones,
+// fighters. Filter: requiresSkill (any of the IDs, DIRECT required skills as
+// pyfa), group.name ==, `'attr' in itemModifiedAttributes` (the target attr).
+// Operation: multiply = PostMul, boost = PostPercent / 100, increase = ModAdd.
+// penaltyGroup: null = not penalised, else `stackingPenalties=True` with its
+// penaltyGroup ("default" when omitted), consistent with the generated
+// stacking registry (Go test). Pyfa-custom effects 100000/100002 (beacon
+// warfare buffs) are not covered. Twin of systemEffectRows in Go.
 // =============================================================================
 
-const SMART_BOMB_GROUP_ID = 72
+type SystemEffectReceiver = 'ship' | 'modules' | 'charges' | 'drones' | 'fighters'
 
-/** Frigate-class weapon skill IDs — used by the Wolf-Rayet small-
- *  weapon damage bonus (attr 1493) to filter modules whose primary
- *  requiredSkill matches a small-weapon class. */
-const SMALL_TURRET_SKILL_IDS: ReadonlySet<number> = new Set([
-    3300,  // Small Hybrid Turret
-    3303,  // Small Energy Turret
-    3315,  // Small Projectile Turret
-])
-const SMALL_MISSILE_SKILL_IDS: ReadonlySet<number> = new Set([
-    3319,  // Missile Launcher Operation (rocket)
-    3321,  // Light Missiles
-])
-
-function itemRequiresSkillOneOf(item: ItemState, skillIDs: ReadonlySet<number>): boolean {
-    for (const req of item.requiredSkills()) {
-        if (skillIDs.has(req.skillID)) return true
-    }
-    return false
-}
-
-const SHIELD_BOOSTER_EFFECT_IDS = new Set<number>([4, 4936])
-const ARMOR_REPAIRER_EFFECT_IDS = new Set<number>([27, 5275])
-const REMOTE_SHIELD_XFER_EFFECT_IDS = new Set<number>([18, 6186, 6652])
-const REMOTE_ARMOR_REP_EFFECT_IDS = new Set<number>([592, 6188, 6651])
-const ENERGY_NEUTRALIZER_EFFECT_IDS = new Set<number>([28, 6187, 6477, 6691])
-const ENERGY_NOSFERATU_EFFECT_IDS = new Set<number>([1, 6197])
-const STASIS_WEB_EFFECT_IDS = new Set<number>([14, 6426, 6476, 6682])
-const TARGET_PAINTER_EFFECT_IDS = new Set<number>([1019, 6425, 6478, 6683])
-
-type Receiver =
-    | 'ship'
-    | 'turrets'
-    | 'missiles'           // missile launchers themselves
-    | 'missileCharges'     // missile charges loaded in launchers
-    | 'smartbombs'
-    | 'shieldBoosters'     // local shield boosters
-    | 'armorRepairers'     // local armor reps
-    | 'remoteShieldTransfer'
-    | 'remoteArmorRep'
-    | 'energyNeut'
-    | 'energyNos'
-    | 'webifiers'
-    | 'targetPainters'
-    | 'drones'
-
-interface SystemEffectSpec {
-    /** Attribute ID on the Effect Beacon type. */
-    beaconAttr: number
-    /** Item population to apply the affliction to. */
-    receiver: Receiver
-    /** Attribute ID on the receiving item to modify. */
+interface SystemEffectRow {
+    effectID: number
+    receiver: SystemEffectReceiver
+    filter: 'all' | 'skill' | 'group' | 'hasAttr'
+    filterIDs: ReadonlyArray<number>
     targetAttr: number
-    /** PostMul (literal multiplier), PostPercent (percent / 100),
-     *  ModAdd (literal additive). */
+    sourceAttr: number
     operation: 'PostMul' | 'PostPercent' | 'ModAdd'
+    penaltyGroup: 'default' | 'postMul' | null
 }
 
-/**
- * SDE attribute → engine action map for system-effect beacons. Each row
- * is a hand-curated translation from Pyfa's per-effect Python class to
- * a data-driven affliction. Sourced from beacon dogma attribute names +
- * cross-referenced to wormhole class effect documentation.
- *
- * When Fenris Creations introduces a new beacon attribute, add a row here AFTER
- * verifying the math against Pyfa or in-game stats. Unmapped beacon
- * attrs are silently ignored — surface them via the audit script if
- * they start carrying values that should affect the panel.
- */
-const SYSTEM_EFFECT_SPECS: ReadonlyArray<SystemEffectSpec> = [
-    // ---- Resistances (PostPercent on resonance, /100). Negative =
-    //      better resist (resonance ↓), positive = worse (resonance ↑). ----
-    { beaconAttr: 1465, receiver: 'ship', targetAttr: 267, operation: 'PostPercent' }, // armorEmRes
-    { beaconAttr: 1466, receiver: 'ship', targetAttr: 269, operation: 'PostPercent' }, // armorKinRes
-    { beaconAttr: 1467, receiver: 'ship', targetAttr: 270, operation: 'PostPercent' }, // armorThermRes
-    { beaconAttr: 1468, receiver: 'ship', targetAttr: 268, operation: 'PostPercent' }, // armorExpRes
-    { beaconAttr: 1489, receiver: 'ship', targetAttr: 271, operation: 'PostPercent' }, // shieldEmRes
-    { beaconAttr: 1490, receiver: 'ship', targetAttr: 272, operation: 'PostPercent' }, // shieldExpRes
-    { beaconAttr: 1491, receiver: 'ship', targetAttr: 273, operation: 'PostPercent' }, // shieldKinRes
-    { beaconAttr: 1492, receiver: 'ship', targetAttr: 274, operation: 'PostPercent' }, // shieldThermRes
-    // Hull resists (Drifter Incursion victories carry these).
-    { beaconAttr: 984,  receiver: 'ship', targetAttr: 113, operation: 'PostPercent' }, // hullEmRes (113)
-    { beaconAttr: 985,  receiver: 'ship', targetAttr: 111, operation: 'PostPercent' }, // hullExpRes
-    { beaconAttr: 986,  receiver: 'ship', targetAttr: 109, operation: 'PostPercent' }, // hullKinRes
-    { beaconAttr: 987,  receiver: 'ship', targetAttr: 110, operation: 'PostPercent' }, // hullThermRes
-
-    // ---- Ship hull / cap / sig (PostMul, literal value) ----
-    { beaconAttr: 146,  receiver: 'ship', targetAttr: 263, operation: 'PostMul' },   // shieldCapacityMultiplier → shieldCapacity
-    { beaconAttr: 148,  receiver: 'ship', targetAttr: 265, operation: 'PostMul' },   // armorHPMultiplier → armorHP
-    { beaconAttr: 169,  receiver: 'ship', targetAttr: 70,  operation: 'PostMul' },   // agilityMultiplier → agility
-    { beaconAttr: 237,  receiver: 'ship', targetAttr: 76,  operation: 'PostMul' },   // maxTargetRangeMultiplier
-    { beaconAttr: 652,  receiver: 'ship', targetAttr: 552, operation: 'PostMul' },   // signatureRadiusMultiplier
-    { beaconAttr: 1499, receiver: 'ship', targetAttr: 482, operation: 'PostMul' },   // capacitorCapacityMultiplierSystem
-    { beaconAttr: 1500, receiver: 'ship', targetAttr: 55,  operation: 'PostMul' },   // rechargeRateMultiplier (cap recharge time)
-    { beaconAttr: 1840, receiver: 'ship', targetAttr: 479, operation: 'PostMul' },   // shieldRechargeRateMultiplier (Cataclysmic)
-
-    // ---- Ship hull (PostPercent / ModAdd bonuses) ----
-    { beaconAttr: 327,  receiver: 'ship', targetAttr: 9,   operation: 'PostPercent' }, // hullHpBonus
-    { beaconAttr: 151,  receiver: 'ship', targetAttr: 70,  operation: 'PostPercent' }, // agilityBonus (additive percent)
-    { beaconAttr: 309,  receiver: 'ship', targetAttr: 76,  operation: 'PostPercent' }, // maxTargetRangeBonus
-    { beaconAttr: 566,  receiver: 'ship', targetAttr: 564, operation: 'PostPercent' }, // scanResolutionBonus
-    { beaconAttr: 601,  receiver: 'ship', targetAttr: 600, operation: 'PostPercent' }, // warpSpeedBonus → warpSpeedMultiplier
-    { beaconAttr: 1950, receiver: 'ship', targetAttr: 600, operation: 'ModAdd' },      // warpSpeedAdd (System-Wide Warp Speed Bonus)
-    { beaconAttr: 1851, receiver: 'ship', targetAttr: 208, operation: 'PostPercent' }, // sensorStrengthBonus → scanRadarStrength (sample; LADAR/MAG/GRAV
-                                                                                       //   covered by parallel attrs if SDE adds them — currently only
-                                                                                       //   `sensorStrengthBonus` exists on the beacon, applied to the
-                                                                                       //   primary sensor type slot. Refine if a fixture surfaces drift.)
-
-    // ---- Velocity / propulsion ----
-    { beaconAttr: 20,   receiver: 'ship', targetAttr: 37,  operation: 'PostPercent' }, // speedFactor (Drifter Incursion victory) → maxVelocity
-    { beaconAttr: 306,  receiver: 'ship', targetAttr: 37,  operation: 'PostPercent' }, // maxVelocityModifier (Omni Effect Beacon)
-
-    // ---- Turret weapons (Magnetar damage + tracking debuff) ----
-    { beaconAttr: 1482, receiver: 'turrets', targetAttr: 64,  operation: 'PostMul' }, // damageMultiplierMultiplier → turret damageMultiplier
-    { beaconAttr: 244,  receiver: 'turrets', targetAttr: 160, operation: 'PostMul' }, // trackingSpeedMultiplier
-    { beaconAttr: 767,  receiver: 'turrets', targetAttr: 160, operation: 'PostPercent' }, // trackingSpeedBonus
-
-    // ---- Missiles (Black Hole velocity + flight time, Magnetar AoE) ----
-    { beaconAttr: 1469, receiver: 'missileCharges', targetAttr: 37,  operation: 'PostMul' },  // missileVelocityMultiplier → maxVelocity (charge)
-    { beaconAttr: 1470, receiver: 'missileCharges', targetAttr: 281, operation: 'PostMul' },  // (paired w/ 1469) explosionDelay multiplier → flight time / range
-    { beaconAttr: 1483, receiver: 'missileCharges', targetAttr: 653, operation: 'PostMul' },  // aoeVelocityMultiplier → explosionVelocity
-    { beaconAttr: 1967, receiver: 'missileCharges', targetAttr: 654, operation: 'PostMul' },  // aoeCloudSizeMultiplier → aoeCloudSize / explosionRadius
-
-    // ---- Smartbombs (Red Giant) ----
-    { beaconAttr: 1487, receiver: 'smartbombs', targetAttr: 97, operation: 'PostMul' }, // empFieldRangeMultiplier → smartbomb radius
-    { beaconAttr: 1488, receiver: 'smartbombs', targetAttr: 114, operation: 'PostMul' }, // smartbombDamageMultiplier (em)
-    { beaconAttr: 1488, receiver: 'smartbombs', targetAttr: 116, operation: 'PostMul' }, // (exp)
-    { beaconAttr: 1488, receiver: 'smartbombs', targetAttr: 117, operation: 'PostMul' }, // (kin)
-    { beaconAttr: 1488, receiver: 'smartbombs', targetAttr: 118, operation: 'PostMul' }, // (therm)
-
-    // ---- Local reps (Cataclysmic local rep penalty) ----
-    { beaconAttr: 1495, receiver: 'armorRepairers', targetAttr: 84, operation: 'PostMul' }, // armorDamageAmountMultiplier
-    { beaconAttr: 1496, receiver: 'shieldBoosters', targetAttr: 68, operation: 'PostMul' }, // shieldBonusMultiplier (local SB amount)
-
-    // ---- Remote reps (Cataclysmic remote rep buff) ----
-    { beaconAttr: 1497, receiver: 'remoteShieldTransfer', targetAttr: 68, operation: 'PostMul' }, // shieldBonusMultiplierRemote
-    { beaconAttr: 1498, receiver: 'remoteArmorRep',       targetAttr: 84, operation: 'PostMul' }, // armorDamageAmountMultiplierRemote
-
-    // ---- Energy warfare (Pulsar buff) ----
-    { beaconAttr: 1966, receiver: 'energyNeut', targetAttr: 97, operation: 'PostMul' }, // energyWarfareStrengthMultiplier → neut amount
-    { beaconAttr: 1966, receiver: 'energyNos',  targetAttr: 97, operation: 'PostMul' }, // ditto for NOS
-
-    // ---- EWAR (Magnetar painter penalty, Black Hole web penalty) ----
-    { beaconAttr: 1968, receiver: 'targetPainters', targetAttr: 554, operation: 'PostMul' }, // targetPainterStrengthMultiplier → signatureRadiusBonus
-    { beaconAttr: 1969, receiver: 'webifiers',      targetAttr: 20,  operation: 'PostMul' }, // stasisWebStrengthMultiplier → speedFactor
-
-    // ---- Drones ----
-    { beaconAttr: 591,  receiver: 'drones', targetAttr: 37, operation: 'PostPercent' }, // droneMaxVelocityBonus
-    { beaconAttr: 1255, receiver: 'drones', targetAttr: 64, operation: 'PostPercent' }, // droneDamageBonus → damageMultiplier
-
-    // ---- Overload / heat (Red Giant overload boost + heat penalty) ----
-    { beaconAttr: 1485, receiver: 'ship', targetAttr: 1211, operation: 'PostMul' },     // heatDamageMultiplier
-    { beaconAttr: 1229, receiver: 'ship', targetAttr: 1211, operation: 'PostPercent' }, // thermodynamicsHeatDamage (Volatile Ice Storm)
-    // overloadBonusMultiplier (1486) — applies to module overload bonus
-    // attrs (e.g. overloadSpeedFactorBonus, overloadRofBonus). Pyfa walks
-    // every overload-* attr family and PostMuls them; we deliberately
-    // skip until a fixture exercises an overloaded module under Red Giant
-    // — overload math itself is currently approximate (see CLAUDE.md
-    // "Fitting Tool" trap log).
+/** effectID ascending, then handler call order. */
+const SYSTEM_EFFECT_ROWS: ReadonlyArray<SystemEffectRow> = [
+    // 3992 systemShieldHP
+    { effectID: 3992, receiver: 'ship', filter: 'all', filterIDs: [], targetAttr: 263, sourceAttr: 146, operation: 'PostMul', penaltyGroup: null }, // shieldCapacity mul shieldCapacityMultiplier
+    // 3993 systemTargetingRange
+    { effectID: 3993, receiver: 'ship', filter: 'all', filterIDs: [], targetAttr: 76, sourceAttr: 237, operation: 'PostMul', penaltyGroup: 'postMul' }, // maxTargetRange mul maxTargetRangeMultiplier
+    // 3995 systemSignatureRadius
+    { effectID: 3995, receiver: 'ship', filter: 'all', filterIDs: [], targetAttr: 552, sourceAttr: 652, operation: 'PostMul', penaltyGroup: 'postMul' }, // signatureRadius mul signatureRadiusMultiplier
+    // 3996 systemArmorEmResistance
+    { effectID: 3996, receiver: 'ship', filter: 'all', filterIDs: [], targetAttr: 267, sourceAttr: 1465, operation: 'PostPercent', penaltyGroup: 'default' }, // armorEmDamageResonance boost armorEmDamageResistanceBonus
+    // 3997 systemArmorExplosiveResistance
+    { effectID: 3997, receiver: 'ship', filter: 'all', filterIDs: [], targetAttr: 268, sourceAttr: 1468, operation: 'PostPercent', penaltyGroup: 'default' }, // armorExplosiveDamageResonance boost armorExplosiveDamageResistanceBonus
+    // 3998 systemArmorKineticResistance
+    { effectID: 3998, receiver: 'ship', filter: 'all', filterIDs: [], targetAttr: 269, sourceAttr: 1466, operation: 'PostPercent', penaltyGroup: 'default' }, // armorKineticDamageResonance boost armorKineticDamageResistanceBonus
+    // 3999 systemArmorThermalResistance
+    { effectID: 3999, receiver: 'ship', filter: 'all', filterIDs: [], targetAttr: 270, sourceAttr: 1467, operation: 'PostPercent', penaltyGroup: 'default' }, // armorThermalDamageResonance boost armorThermalDamageResistanceBonus
+    // 4002 systemMissileVelocity
+    { effectID: 4002, receiver: 'charges', filter: 'skill', filterIDs: [3319], targetAttr: 37, sourceAttr: 1469, operation: 'PostMul', penaltyGroup: 'postMul' }, // maxVelocity mul missileVelocityMultiplier [Missile Launcher Operation]
+    // 4003 systemMaxVelocity
+    { effectID: 4003, receiver: 'ship', filter: 'all', filterIDs: [], targetAttr: 37, sourceAttr: 1470, operation: 'PostMul', penaltyGroup: 'postMul' }, // maxVelocity mul maxVelocityMultiplier
+    // 4016 systemDamageMultiplierGunnery
+    { effectID: 4016, receiver: 'modules', filter: 'skill', filterIDs: [3300], targetAttr: 64, sourceAttr: 1482, operation: 'PostMul', penaltyGroup: 'default' }, // damageMultiplier mul damageMultiplierMultiplier [Gunnery]
+    // 4017 systemDamageThermalMissiles
+    { effectID: 4017, receiver: 'charges', filter: 'skill', filterIDs: [3319], targetAttr: 118, sourceAttr: 1482, operation: 'PostMul', penaltyGroup: 'postMul' }, // thermalDamage mul damageMultiplierMultiplier [Missile Launcher Operation]
+    // 4018 systemDamageEmMissiles
+    { effectID: 4018, receiver: 'charges', filter: 'skill', filterIDs: [3319], targetAttr: 114, sourceAttr: 1482, operation: 'PostMul', penaltyGroup: 'postMul' }, // emDamage mul damageMultiplierMultiplier [Missile Launcher Operation]
+    // 4019 systemDamageExplosiveMissiles
+    { effectID: 4019, receiver: 'charges', filter: 'skill', filterIDs: [3319], targetAttr: 116, sourceAttr: 1482, operation: 'PostMul', penaltyGroup: 'postMul' }, // explosiveDamage mul damageMultiplierMultiplier [Missile Launcher Operation]
+    // 4020 systemDamageKineticMissiles
+    { effectID: 4020, receiver: 'charges', filter: 'skill', filterIDs: [3319], targetAttr: 117, sourceAttr: 1482, operation: 'PostMul', penaltyGroup: 'postMul' }, // kineticDamage mul damageMultiplierMultiplier [Missile Launcher Operation]
+    // 4021 systemDamageDrones
+    { effectID: 4021, receiver: 'drones', filter: 'skill', filterIDs: [3436], targetAttr: 64, sourceAttr: 1482, operation: 'PostMul', penaltyGroup: 'postMul' }, // damageMultiplier mul damageMultiplierMultiplier [Drones]
+    // 4022 systemTracking
+    { effectID: 4022, receiver: 'modules', filter: 'skill', filterIDs: [3300], targetAttr: 160, sourceAttr: 244, operation: 'PostMul', penaltyGroup: 'postMul' }, // trackingSpeed mul trackingSpeedMultiplier [Gunnery]
+    // 4023 systemAoeVelocity
+    { effectID: 4023, receiver: 'charges', filter: 'skill', filterIDs: [3319], targetAttr: 653, sourceAttr: 1483, operation: 'PostMul', penaltyGroup: 'postMul' }, // aoeVelocity mul aoeVelocityMultiplier [Missile Launcher Operation]
+    // 4033 systemHeatDamage
+    { effectID: 4033, receiver: 'modules', filter: 'hasAttr', filterIDs: [], targetAttr: 1211, sourceAttr: 1485, operation: 'PostMul', penaltyGroup: null }, // heatDamage mul heatDamageMultiplier [has heatDamage]
+    // 4034 systemOverloadArmor
+    { effectID: 4034, receiver: 'modules', filter: 'hasAttr', filterIDs: [], targetAttr: 1230, sourceAttr: 1486, operation: 'PostMul', penaltyGroup: null }, // overloadArmorDamageAmount mul overloadBonusMultiplier [has overloadArmorDamageAmount]
+    // 4035 systemOverloadDamageModifier
+    { effectID: 4035, receiver: 'modules', filter: 'hasAttr', filterIDs: [], targetAttr: 1210, sourceAttr: 1486, operation: 'PostMul', penaltyGroup: null }, // overloadDamageModifier mul overloadBonusMultiplier [has overloadDamageModifier]
+    // 4036 systemOverloadDurationBonus
+    { effectID: 4036, receiver: 'modules', filter: 'hasAttr', filterIDs: [], targetAttr: 1181, sourceAttr: 1486, operation: 'PostMul', penaltyGroup: null }, // overloadDurationBonus mul overloadBonusMultiplier [has overloadDurationBonus]
+    // 4037 systemOverloadEccmStrength
+    { effectID: 4037, receiver: 'modules', filter: 'hasAttr', filterIDs: [], targetAttr: 1226, sourceAttr: 1486, operation: 'PostMul', penaltyGroup: null }, // overloadECCMStrenghtBonus mul overloadBonusMultiplier [has overloadECCMStrenghtBonus]
+    // 4038 systemOverloadEcmStrength
+    { effectID: 4038, receiver: 'modules', filter: 'hasAttr', filterIDs: [], targetAttr: 1225, sourceAttr: 1486, operation: 'PostMul', penaltyGroup: null }, // overloadECMStrengthBonus mul overloadBonusMultiplier [has overloadECMStrengthBonus]
+    // 4039 systemOverloadHardening
+    { effectID: 4039, receiver: 'modules', filter: 'hasAttr', filterIDs: [], targetAttr: 1208, sourceAttr: 1486, operation: 'PostMul', penaltyGroup: null }, // overloadHardeningBonus mul overloadBonusMultiplier [has overloadHardeningBonus]
+    // 4040 systemOverloadRange
+    { effectID: 4040, receiver: 'modules', filter: 'hasAttr', filterIDs: [], targetAttr: 1222, sourceAttr: 1486, operation: 'PostMul', penaltyGroup: null }, // overloadRangeBonus mul overloadBonusMultiplier [has overloadRangeBonus]
+    // 4041 systemOverloadRof
+    { effectID: 4041, receiver: 'modules', filter: 'hasAttr', filterIDs: [], targetAttr: 1205, sourceAttr: 1486, operation: 'PostMul', penaltyGroup: null }, // overloadRofBonus mul overloadBonusMultiplier [has overloadRofBonus]
+    // 4042 systemOverloadSelfDuration
+    { effectID: 4042, receiver: 'modules', filter: 'hasAttr', filterIDs: [], targetAttr: 1206, sourceAttr: 1486, operation: 'PostMul', penaltyGroup: null }, // overloadSelfDurationBonus mul overloadBonusMultiplier [has overloadSelfDurationBonus]
+    // 4043 systemOverloadShieldBonus
+    { effectID: 4043, receiver: 'modules', filter: 'hasAttr', filterIDs: [], targetAttr: 1231, sourceAttr: 1486, operation: 'PostMul', penaltyGroup: null }, // overloadShieldBonus mul overloadBonusMultiplier [has overloadShieldBonus]
+    // 4044 systemOverloadSpeedFactor
+    { effectID: 4044, receiver: 'modules', filter: 'hasAttr', filterIDs: [], targetAttr: 1223, sourceAttr: 1486, operation: 'PostMul', penaltyGroup: null }, // overloadSpeedFactorBonus mul overloadBonusMultiplier [has overloadSpeedFactorBonus]
+    // 4045 systemSmartBombRange
+    { effectID: 4045, receiver: 'modules', filter: 'group', filterIDs: [72], targetAttr: 99, sourceAttr: 1487, operation: 'PostMul', penaltyGroup: null }, // empFieldRange mul empFieldRangeMultiplier [Smart Bomb]
+    // 4046 systemSmartBombEmDamage
+    { effectID: 4046, receiver: 'modules', filter: 'group', filterIDs: [72], targetAttr: 114, sourceAttr: 1488, operation: 'PostMul', penaltyGroup: null }, // emDamage mul smartbombDamageMultiplier [Smart Bomb]
+    // 4047 systemSmartBombThermalDamage
+    { effectID: 4047, receiver: 'modules', filter: 'group', filterIDs: [72], targetAttr: 118, sourceAttr: 1488, operation: 'PostMul', penaltyGroup: null }, // thermalDamage mul smartbombDamageMultiplier [Smart Bomb]
+    // 4048 systemSmartBombKineticDamage
+    { effectID: 4048, receiver: 'modules', filter: 'group', filterIDs: [72], targetAttr: 117, sourceAttr: 1488, operation: 'PostMul', penaltyGroup: null }, // kineticDamage mul smartbombDamageMultiplier [Smart Bomb]
+    // 4049 systemSmartBombExplosiveDamage
+    { effectID: 4049, receiver: 'modules', filter: 'group', filterIDs: [72], targetAttr: 116, sourceAttr: 1488, operation: 'PostMul', penaltyGroup: null }, // explosiveDamage mul smartbombDamageMultiplier [Smart Bomb]
+    // 4054 systemSmallEnergyDamage
+    { effectID: 4054, receiver: 'modules', filter: 'skill', filterIDs: [3303], targetAttr: 64, sourceAttr: 1493, operation: 'PostMul', penaltyGroup: 'default' }, // damageMultiplier mul smallWeaponDamageMultiplier [Small Energy Turret]
+    // 4055 systemSmallProjectileDamage
+    { effectID: 4055, receiver: 'modules', filter: 'skill', filterIDs: [3302], targetAttr: 64, sourceAttr: 1493, operation: 'PostMul', penaltyGroup: 'default' }, // damageMultiplier mul smallWeaponDamageMultiplier [Small Projectile Turret]
+    // 4056 systemSmallHybridDamage
+    { effectID: 4056, receiver: 'modules', filter: 'skill', filterIDs: [3301], targetAttr: 64, sourceAttr: 1493, operation: 'PostMul', penaltyGroup: 'default' }, // damageMultiplier mul smallWeaponDamageMultiplier [Small Hybrid Turret]
+    // 4057 systemRocketEmDamage
+    { effectID: 4057, receiver: 'charges', filter: 'skill', filterIDs: [3320], targetAttr: 114, sourceAttr: 1493, operation: 'PostMul', penaltyGroup: 'postMul' }, // emDamage mul smallWeaponDamageMultiplier [Rockets]
+    // 4058 systemRocketExplosiveDamage
+    { effectID: 4058, receiver: 'charges', filter: 'skill', filterIDs: [3320], targetAttr: 116, sourceAttr: 1493, operation: 'PostMul', penaltyGroup: 'postMul' }, // explosiveDamage mul smallWeaponDamageMultiplier [Rockets]
+    // 4059 systemRocketKineticDamage
+    { effectID: 4059, receiver: 'charges', filter: 'skill', filterIDs: [3320], targetAttr: 117, sourceAttr: 1493, operation: 'PostMul', penaltyGroup: 'postMul' }, // kineticDamage mul smallWeaponDamageMultiplier [Rockets]
+    // 4060 systemRocketThermalDamage
+    { effectID: 4060, receiver: 'charges', filter: 'skill', filterIDs: [3320], targetAttr: 118, sourceAttr: 1493, operation: 'PostMul', penaltyGroup: 'postMul' }, // thermalDamage mul smallWeaponDamageMultiplier [Rockets]
+    // 4061 systemStandardMissileThermalDamage
+    { effectID: 4061, receiver: 'charges', filter: 'skill', filterIDs: [3321], targetAttr: 118, sourceAttr: 1493, operation: 'PostMul', penaltyGroup: 'postMul' }, // thermalDamage mul smallWeaponDamageMultiplier [Light Missiles]
+    // 4062 systemStandardMissileEmDamage
+    { effectID: 4062, receiver: 'charges', filter: 'skill', filterIDs: [3321], targetAttr: 114, sourceAttr: 1493, operation: 'PostMul', penaltyGroup: 'postMul' }, // emDamage mul smallWeaponDamageMultiplier [Light Missiles]
+    // 4063 systemStandardMissileExplosiveDamage
+    { effectID: 4063, receiver: 'charges', filter: 'skill', filterIDs: [3321], targetAttr: 116, sourceAttr: 1493, operation: 'PostMul', penaltyGroup: 'postMul' }, // explosiveDamage mul smallWeaponDamageMultiplier [Light Missiles]
+    // 4086 systemArmorRepairAmount
+    { effectID: 4086, receiver: 'modules', filter: 'skill', filterIDs: [3393, 21803], targetAttr: 84, sourceAttr: 1495, operation: 'PostMul', penaltyGroup: 'postMul' }, // armorDamageAmount mul armorDamageAmountMultiplier [Repair Systems / Capital Repair Systems]
+    // 4088 systemArmorRemoteRepairAmount
+    { effectID: 4088, receiver: 'modules', filter: 'skill', filterIDs: [16069, 24568], targetAttr: 84, sourceAttr: 1498, operation: 'PostMul', penaltyGroup: 'postMul' }, // armorDamageAmount mul armorDamageAmountMultiplierRemote [Remote Armor Repair Systems / Capital Remote Armor Repair Systems]
+    // 4089 systemShieldRemoteRepairAmount
+    { effectID: 4089, receiver: 'modules', filter: 'skill', filterIDs: [3422, 24571], targetAttr: 68, sourceAttr: 1497, operation: 'PostMul', penaltyGroup: 'postMul' }, // shieldBonus mul shieldBonusMultiplierRemote [Shield Emission Systems / Capital Shield Emission Systems]
+    // 4090 systemCapacitorCapacity
+    { effectID: 4090, receiver: 'ship', filter: 'all', filterIDs: [], targetAttr: 482, sourceAttr: 1499, operation: 'PostMul', penaltyGroup: null }, // capacitorCapacity mul capacitorCapacityMultiplierSystem
+    // 4091 systemCapacitorRecharge
+    { effectID: 4091, receiver: 'ship', filter: 'all', filterIDs: [], targetAttr: 55, sourceAttr: 1500, operation: 'PostMul', penaltyGroup: null }, // rechargeRate mul rechargeRateMultiplier
+    // 4135 systemShieldEmResistance
+    { effectID: 4135, receiver: 'ship', filter: 'all', filterIDs: [], targetAttr: 271, sourceAttr: 1489, operation: 'PostPercent', penaltyGroup: 'default' }, // shieldEmDamageResonance boost shieldEmDamageResistanceBonus
+    // 4136 systemShieldExplosiveResistance
+    { effectID: 4136, receiver: 'ship', filter: 'all', filterIDs: [], targetAttr: 272, sourceAttr: 1490, operation: 'PostPercent', penaltyGroup: 'default' }, // shieldExplosiveDamageResonance boost shieldExplosiveDamageResistanceBonus
+    // 4137 systemShieldKineticResistance
+    { effectID: 4137, receiver: 'ship', filter: 'all', filterIDs: [], targetAttr: 273, sourceAttr: 1491, operation: 'PostPercent', penaltyGroup: 'default' }, // shieldKineticDamageResonance boost shieldKineticDamageResistanceBonus
+    // 4138 systemShieldThermalResistance
+    { effectID: 4138, receiver: 'ship', filter: 'all', filterIDs: [], targetAttr: 274, sourceAttr: 1492, operation: 'PostPercent', penaltyGroup: 'default' }, // shieldThermalDamageResonance boost shieldThermalDamageResistanceBonus
+    // 4280 systemAgility
+    { effectID: 4280, receiver: 'ship', filter: 'all', filterIDs: [], targetAttr: 70, sourceAttr: 169, operation: 'PostMul', penaltyGroup: 'default' }, // agility mul agilityMultiplier
+    // 4728 OffensiveDefensiveReduction
+    { effectID: 4728, receiver: 'charges', filter: 'skill', filterIDs: [3319], targetAttr: 114, sourceAttr: 1686, operation: 'PostPercent', penaltyGroup: null }, // emDamage boost systemEffectDamageReduction [Missile Launcher Operation]
+    { effectID: 4728, receiver: 'modules', filter: 'group', filterIDs: [72], targetAttr: 114, sourceAttr: 1686, operation: 'PostPercent', penaltyGroup: null }, // emDamage boost systemEffectDamageReduction [Smart Bomb]
+    { effectID: 4728, receiver: 'ship', filter: 'all', filterIDs: [], targetAttr: 267, sourceAttr: 1465, operation: 'PostPercent', penaltyGroup: null }, // armorEmDamageResonance boost armorEmDamageResistanceBonus
+    { effectID: 4728, receiver: 'ship', filter: 'all', filterIDs: [], targetAttr: 271, sourceAttr: 1489, operation: 'PostPercent', penaltyGroup: null }, // shieldEmDamageResonance boost shieldEmDamageResistanceBonus
+    { effectID: 4728, receiver: 'charges', filter: 'skill', filterIDs: [3319], targetAttr: 118, sourceAttr: 1686, operation: 'PostPercent', penaltyGroup: null }, // thermalDamage boost systemEffectDamageReduction [Missile Launcher Operation]
+    { effectID: 4728, receiver: 'modules', filter: 'group', filterIDs: [72], targetAttr: 118, sourceAttr: 1686, operation: 'PostPercent', penaltyGroup: null }, // thermalDamage boost systemEffectDamageReduction [Smart Bomb]
+    { effectID: 4728, receiver: 'ship', filter: 'all', filterIDs: [], targetAttr: 270, sourceAttr: 1467, operation: 'PostPercent', penaltyGroup: null }, // armorThermalDamageResonance boost armorThermalDamageResistanceBonus
+    { effectID: 4728, receiver: 'ship', filter: 'all', filterIDs: [], targetAttr: 274, sourceAttr: 1492, operation: 'PostPercent', penaltyGroup: null }, // shieldThermalDamageResonance boost shieldThermalDamageResistanceBonus
+    { effectID: 4728, receiver: 'charges', filter: 'skill', filterIDs: [3319], targetAttr: 117, sourceAttr: 1686, operation: 'PostPercent', penaltyGroup: null }, // kineticDamage boost systemEffectDamageReduction [Missile Launcher Operation]
+    { effectID: 4728, receiver: 'modules', filter: 'group', filterIDs: [72], targetAttr: 117, sourceAttr: 1686, operation: 'PostPercent', penaltyGroup: null }, // kineticDamage boost systemEffectDamageReduction [Smart Bomb]
+    { effectID: 4728, receiver: 'ship', filter: 'all', filterIDs: [], targetAttr: 269, sourceAttr: 1466, operation: 'PostPercent', penaltyGroup: null }, // armorKineticDamageResonance boost armorKineticDamageResistanceBonus
+    { effectID: 4728, receiver: 'ship', filter: 'all', filterIDs: [], targetAttr: 273, sourceAttr: 1491, operation: 'PostPercent', penaltyGroup: null }, // shieldKineticDamageResonance boost shieldKineticDamageResistanceBonus
+    { effectID: 4728, receiver: 'charges', filter: 'skill', filterIDs: [3319], targetAttr: 116, sourceAttr: 1686, operation: 'PostPercent', penaltyGroup: null }, // explosiveDamage boost systemEffectDamageReduction [Missile Launcher Operation]
+    { effectID: 4728, receiver: 'modules', filter: 'group', filterIDs: [72], targetAttr: 116, sourceAttr: 1686, operation: 'PostPercent', penaltyGroup: null }, // explosiveDamage boost systemEffectDamageReduction [Smart Bomb]
+    { effectID: 4728, receiver: 'ship', filter: 'all', filterIDs: [], targetAttr: 268, sourceAttr: 1468, operation: 'PostPercent', penaltyGroup: null }, // armorExplosiveDamageResonance boost armorExplosiveDamageResistanceBonus
+    { effectID: 4728, receiver: 'ship', filter: 'all', filterIDs: [], targetAttr: 272, sourceAttr: 1490, operation: 'PostPercent', penaltyGroup: null }, // shieldExplosiveDamageResonance boost shieldExplosiveDamageResistanceBonus
+    { effectID: 4728, receiver: 'drones', filter: 'all', filterIDs: [], targetAttr: 64, sourceAttr: 1686, operation: 'PostPercent', penaltyGroup: null }, // damageMultiplier boost systemEffectDamageReduction
+    { effectID: 4728, receiver: 'modules', filter: 'skill', filterIDs: [3300], targetAttr: 64, sourceAttr: 1686, operation: 'PostPercent', penaltyGroup: null }, // damageMultiplier boost systemEffectDamageReduction [Gunnery]
+    // 4906 systemDamageFighters
+    { effectID: 4906, receiver: 'fighters', filter: 'skill', filterIDs: [23069], targetAttr: 64, sourceAttr: 1482, operation: 'PostMul', penaltyGroup: 'postMul' }, // damageMultiplier mul damageMultiplierMultiplier [Fighters]
+    // 4961 systemShieldRepairAmountShieldSkills
+    { effectID: 4961, receiver: 'modules', filter: 'skill', filterIDs: [3416, 21802], targetAttr: 68, sourceAttr: 1496, operation: 'PostMul', penaltyGroup: 'postMul' }, // shieldBonus mul shieldBonusMultiplier [Shield Operation / Capital Shield Operation]
+    // 5440 systemStandardMissileKineticDamage
+    { effectID: 5440, receiver: 'charges', filter: 'skill', filterIDs: [3321], targetAttr: 117, sourceAttr: 1493, operation: 'PostMul', penaltyGroup: 'postMul' }, // kineticDamage mul smallWeaponDamageMultiplier [Light Missiles]
+    // 5912 systemRemoteCapTransmitterAmount
+    { effectID: 5912, receiver: 'modules', filter: 'group', filterIDs: [67], targetAttr: 90, sourceAttr: 1840, operation: 'PostMul', penaltyGroup: 'postMul' }, // powerTransferAmount mul energyTransferAmountBonus [Remote Capacitor Transmitter]
+    // 5913 systemArmorHP
+    { effectID: 5913, receiver: 'ship', filter: 'all', filterIDs: [], targetAttr: 265, sourceAttr: 148, operation: 'PostMul', penaltyGroup: null }, // armorHP mul armorHPMultiplier
+    // 5914 systemEnergyNeutMultiplier
+    { effectID: 5914, receiver: 'modules', filter: 'group', filterIDs: [71], targetAttr: 97, sourceAttr: 1966, operation: 'PostMul', penaltyGroup: 'postMul' }, // energyNeutralizerAmount mul energyWarfareStrengthMultiplier [Energy Neutralizer]
+    // 5915 systemEnergyVampireMultiplier
+    { effectID: 5915, receiver: 'modules', filter: 'group', filterIDs: [68], targetAttr: 90, sourceAttr: 1966, operation: 'PostMul', penaltyGroup: 'postMul' }, // powerTransferAmount mul energyWarfareStrengthMultiplier [Energy Nosferatu]
+    // 5916 systemDamageExplosiveBombs
+    { effectID: 5916, receiver: 'charges', filter: 'skill', filterIDs: [28073], targetAttr: 116, sourceAttr: 1488, operation: 'PostMul', penaltyGroup: 'postMul' }, // explosiveDamage mul smartbombDamageMultiplier [Bomb Deployment]
+    // 5917 systemDamageKineticBombs
+    { effectID: 5917, receiver: 'charges', filter: 'skill', filterIDs: [28073], targetAttr: 117, sourceAttr: 1488, operation: 'PostMul', penaltyGroup: 'postMul' }, // kineticDamage mul smartbombDamageMultiplier [Bomb Deployment]
+    // 5918 systemDamageThermalBombs
+    { effectID: 5918, receiver: 'charges', filter: 'skill', filterIDs: [28073], targetAttr: 118, sourceAttr: 1488, operation: 'PostMul', penaltyGroup: 'postMul' }, // thermalDamage mul smartbombDamageMultiplier [Bomb Deployment]
+    // 5919 systemDamageEMBombs
+    { effectID: 5919, receiver: 'charges', filter: 'skill', filterIDs: [28073], targetAttr: 114, sourceAttr: 1488, operation: 'PostMul', penaltyGroup: 'postMul' }, // emDamage mul smartbombDamageMultiplier [Bomb Deployment]
+    // 5920 systemAoeCloudSize
+    { effectID: 5920, receiver: 'charges', filter: 'skill', filterIDs: [3319], targetAttr: 654, sourceAttr: 1967, operation: 'PostMul', penaltyGroup: 'postMul' }, // aoeCloudSize mul aoeCloudSizeMultiplier [Missile Launcher Operation]
+    // 5921 systemTargetPainterMultiplier
+    { effectID: 5921, receiver: 'modules', filter: 'skill', filterIDs: [19921], targetAttr: 554, sourceAttr: 1968, operation: 'PostMul', penaltyGroup: 'postMul' }, // signatureRadiusBonus mul targetPainterStrengthMultiplier [Target Painting]
+    // 5922 systemWebifierStrengthMultiplier
+    { effectID: 5922, receiver: 'modules', filter: 'group', filterIDs: [65], targetAttr: 20, sourceAttr: 1969, operation: 'PostMul', penaltyGroup: 'postMul' }, // speedFactor mul stasisWebStrengthMultiplier [Stasis Web]
+    // 5923 systemNeutBombs
+    { effectID: 5923, receiver: 'charges', filter: 'skill', filterIDs: [28073], targetAttr: 97, sourceAttr: 1488, operation: 'PostMul', penaltyGroup: 'postMul' }, // energyNeutralizerAmount mul smartbombDamageMultiplier [Bomb Deployment]
+    // 5924 systemGravimetricECMBomb
+    { effectID: 5924, receiver: 'charges', filter: 'skill', filterIDs: [28073], targetAttr: 238, sourceAttr: 1488, operation: 'PostMul', penaltyGroup: 'postMul' }, // scanGravimetricStrengthBonus mul smartbombDamageMultiplier [Bomb Deployment]
+    // 5925 systemLadarECMBomb
+    { effectID: 5925, receiver: 'charges', filter: 'skill', filterIDs: [28073], targetAttr: 239, sourceAttr: 1488, operation: 'PostMul', penaltyGroup: 'postMul' }, // scanLadarStrengthBonus mul smartbombDamageMultiplier [Bomb Deployment]
+    // 5926 systemMagnetrometricECMBomb
+    { effectID: 5926, receiver: 'charges', filter: 'skill', filterIDs: [28073], targetAttr: 240, sourceAttr: 1488, operation: 'PostMul', penaltyGroup: 'postMul' }, // scanMagnetometricStrengthBonus mul smartbombDamageMultiplier [Bomb Deployment]
+    // 5927 systemRadarECMBomb
+    { effectID: 5927, receiver: 'charges', filter: 'skill', filterIDs: [28073], targetAttr: 241, sourceAttr: 1488, operation: 'PostMul', penaltyGroup: 'postMul' }, // scanRadarStrengthBonus mul smartbombDamageMultiplier [Bomb Deployment]
+    // 5929 systemDroneTracking
+    { effectID: 5929, receiver: 'drones', filter: 'all', filterIDs: [], targetAttr: 160, sourceAttr: 244, operation: 'PostMul', penaltyGroup: 'postMul' }, // trackingSpeed mul trackingSpeedMultiplier
+    // 6164 systemMaxVelocityPercentage
+    { effectID: 6164, receiver: 'ship', filter: 'all', filterIDs: [], targetAttr: 37, sourceAttr: 20, operation: 'PostPercent', penaltyGroup: 'default' }, // maxVelocity boost speedFactor
+    // 7111 systemSmallPrecursorTurretDamage
+    { effectID: 7111, receiver: 'modules', filter: 'skill', filterIDs: [47870], targetAttr: 64, sourceAttr: 1493, operation: 'PostMul', penaltyGroup: 'default' }, // damageMultiplier mul smallWeaponDamageMultiplier [Small Precursor Weapon]
+    // 7193 systemMiningCycleTimeBonus
+    { effectID: 7193, receiver: 'modules', filter: 'skill', filterIDs: [3386], targetAttr: 73, sourceAttr: 203, operation: 'PostPercent', penaltyGroup: null }, // duration boost miningDurationMultiplier [Mining]
+    // 7202 systemDroneSpeedBonusPercent
+    { effectID: 7202, receiver: 'drones', filter: 'skill', filterIDs: [3436], targetAttr: 37, sourceAttr: 591, operation: 'PostPercent', penaltyGroup: 'default' }, // maxVelocity boost droneMaxVelocityBonus [Drones]
+    // 7203 systemDroneDamageBonusPercent
+    { effectID: 7203, receiver: 'drones', filter: 'skill', filterIDs: [3436], targetAttr: 64, sourceAttr: 1255, operation: 'PostPercent', penaltyGroup: 'default' }, // damageMultiplier boost droneDamageBonus [Drones]
+    // 7223 systemAgilityBonusPercentItem
+    { effectID: 7223, receiver: 'ship', filter: 'all', filterIDs: [], targetAttr: 70, sourceAttr: 151, operation: 'PostPercent', penaltyGroup: 'default' }, // agility boost agilityBonus
+    // 7227 systemHullHPBonusPercentItem
+    { effectID: 7227, receiver: 'ship', filter: 'all', filterIDs: [], targetAttr: 9, sourceAttr: 327, operation: 'PostPercent', penaltyGroup: null }, // hp boost hullHpBonus
+    // 7237 systemWarpSpeedBonus
+    { effectID: 7237, receiver: 'ship', filter: 'all', filterIDs: [], targetAttr: 600, sourceAttr: 601, operation: 'PostPercent', penaltyGroup: 'default' }, // warpSpeedMultiplier boost warpSpeedBonus
+    // 8020 systemWarpSpeedAddition
+    { effectID: 8020, receiver: 'ship', filter: 'all', filterIDs: [], targetAttr: 600, sourceAttr: 1950, operation: 'ModAdd', penaltyGroup: null }, // warpSpeedMultiplier increase warpSpeedAdd
+    // 8076 systemHullThermalResistance
+    { effectID: 8076, receiver: 'ship', filter: 'all', filterIDs: [], targetAttr: 110, sourceAttr: 987, operation: 'PostPercent', penaltyGroup: 'default' }, // thermalDamageResonance boost thermalDamageResistanceBonus
+    // 8082 systemScanResolutionBonus
+    { effectID: 8082, receiver: 'ship', filter: 'all', filterIDs: [], targetAttr: 564, sourceAttr: 566, operation: 'PostPercent', penaltyGroup: 'default' }, // scanResolution boost scanResolutionBonus
+    // 8099 systemHeatDamageBonus
+    { effectID: 8099, receiver: 'modules', filter: 'hasAttr', filterIDs: [], targetAttr: 1211, sourceAttr: 1229, operation: 'PostPercent', penaltyGroup: null }, // heatDamage boost thermodynamicsHeatDamage [has heatDamage]
+    // 8111 systemElectricalStorm
+    { effectID: 8111, receiver: 'ship', filter: 'all', filterIDs: [], targetAttr: 2454, sourceAttr: 2454, operation: 'ModAdd', penaltyGroup: null }, // disallowCloaking increase disallowCloaking
+    { effectID: 8111, receiver: 'charges', filter: 'skill', filterIDs: [3412], targetAttr: 1371, sourceAttr: 3095, operation: 'PostPercent', penaltyGroup: 'default' }, // baseSensorStrength boost scanProbeStrengthBonus [Astrometrics]
+    { effectID: 8111, receiver: 'modules', filter: 'skill', filterIDs: [13278], targetAttr: 1909, sourceAttr: 1915, operation: 'ModAdd', penaltyGroup: null }, // virusCoherence increase virusCoherenceBonus [Archaeology]
+    { effectID: 8111, receiver: 'modules', filter: 'skill', filterIDs: [21718], targetAttr: 1909, sourceAttr: 1915, operation: 'ModAdd', penaltyGroup: null }, // virusCoherence increase virusCoherenceBonus [Hacking]
+    { effectID: 8111, receiver: 'ship', filter: 'all', filterIDs: [], targetAttr: 271, sourceAttr: 1489, operation: 'PostPercent', penaltyGroup: 'default' }, // shieldEmDamageResonance boost shieldEmDamageResistanceBonus
+    { effectID: 8111, receiver: 'ship', filter: 'all', filterIDs: [], targetAttr: 267, sourceAttr: 1465, operation: 'PostPercent', penaltyGroup: 'default' }, // armorEmDamageResonance boost armorEmDamageResistanceBonus
+    { effectID: 8111, receiver: 'ship', filter: 'all', filterIDs: [], targetAttr: 113, sourceAttr: 984, operation: 'PostPercent', penaltyGroup: 'default' }, // emDamageResonance boost emDamageResistanceBonus
+    { effectID: 8111, receiver: 'ship', filter: 'all', filterIDs: [], targetAttr: 55, sourceAttr: 1500, operation: 'PostMul', penaltyGroup: null }, // rechargeRate mul rechargeRateMultiplier
+    // 8112 systemExoticStorm
+    { effectID: 8112, receiver: 'modules', filter: 'skill', filterIDs: [3393, 21803], targetAttr: 73, sourceAttr: 3098, operation: 'PostPercent', penaltyGroup: null }, // duration boost armorRepairDurationBonus [Repair Systems / Capital Repair Systems]
+    { effectID: 8112, receiver: 'modules', filter: 'skill', filterIDs: [3416, 21802], targetAttr: 73, sourceAttr: 3099, operation: 'PostPercent', penaltyGroup: null }, // duration boost shieldBoosterDurationBonus [Shield Operation / Capital Shield Operation]
+    { effectID: 8112, receiver: 'modules', filter: 'skill', filterIDs: [3386], targetAttr: 73, sourceAttr: 203, operation: 'PostPercent', penaltyGroup: null }, // duration boost miningDurationMultiplier [Mining]
+    { effectID: 8112, receiver: 'ship', filter: 'all', filterIDs: [], targetAttr: 600, sourceAttr: 601, operation: 'PostPercent', penaltyGroup: 'default' }, // warpSpeedMultiplier boost warpSpeedBonus
+    { effectID: 8112, receiver: 'ship', filter: 'all', filterIDs: [], targetAttr: 564, sourceAttr: 566, operation: 'PostPercent', penaltyGroup: 'default' }, // scanResolution boost scanResolutionBonus
+    { effectID: 8112, receiver: 'ship', filter: 'all', filterIDs: [], targetAttr: 273, sourceAttr: 1491, operation: 'PostPercent', penaltyGroup: 'default' }, // shieldKineticDamageResonance boost shieldKineticDamageResistanceBonus
+    { effectID: 8112, receiver: 'ship', filter: 'all', filterIDs: [], targetAttr: 269, sourceAttr: 1466, operation: 'PostPercent', penaltyGroup: 'default' }, // armorKineticDamageResonance boost armorKineticDamageResistanceBonus
+    { effectID: 8112, receiver: 'ship', filter: 'all', filterIDs: [], targetAttr: 109, sourceAttr: 986, operation: 'PostPercent', penaltyGroup: 'default' }, // kineticDamageResonance boost kineticDamageResistanceBonus
+    // 8113 systemGammaStorm
+    { effectID: 8113, receiver: 'modules', filter: 'skill', filterIDs: [3422, 24571], targetAttr: 68, sourceAttr: 1497, operation: 'PostMul', penaltyGroup: 'postMul' }, // shieldBonus mul shieldBonusMultiplierRemote [Shield Emission Systems / Capital Shield Emission Systems]
+    { effectID: 8113, receiver: 'modules', filter: 'skill', filterIDs: [16069, 24568], targetAttr: 84, sourceAttr: 1498, operation: 'PostMul', penaltyGroup: 'postMul' }, // armorDamageAmount mul armorDamageAmountMultiplierRemote [Remote Armor Repair Systems / Capital Remote Armor Repair Systems]
+    { effectID: 8113, receiver: 'ship', filter: 'all', filterIDs: [], targetAttr: 263, sourceAttr: 146, operation: 'PostMul', penaltyGroup: null }, // shieldCapacity mul shieldCapacityMultiplier
+    { effectID: 8113, receiver: 'ship', filter: 'all', filterIDs: [], targetAttr: 482, sourceAttr: 1499, operation: 'PostMul', penaltyGroup: null }, // capacitorCapacity mul capacitorCapacityMultiplierSystem
+    { effectID: 8113, receiver: 'ship', filter: 'all', filterIDs: [], targetAttr: 552, sourceAttr: 652, operation: 'PostMul', penaltyGroup: 'postMul' }, // signatureRadius mul signatureRadiusMultiplier
+    { effectID: 8113, receiver: 'ship', filter: 'all', filterIDs: [], targetAttr: 272, sourceAttr: 1490, operation: 'PostPercent', penaltyGroup: 'default' }, // shieldExplosiveDamageResonance boost shieldExplosiveDamageResistanceBonus
+    { effectID: 8113, receiver: 'ship', filter: 'all', filterIDs: [], targetAttr: 268, sourceAttr: 1468, operation: 'PostPercent', penaltyGroup: 'default' }, // armorExplosiveDamageResonance boost armorExplosiveDamageResistanceBonus
+    { effectID: 8113, receiver: 'ship', filter: 'all', filterIDs: [], targetAttr: 111, sourceAttr: 985, operation: 'PostPercent', penaltyGroup: 'default' }, // explosiveDamageResonance boost explosiveDamageResistanceBonus
+    // 8114 systemPlasmaStorm
+    { effectID: 8114, receiver: 'modules', filter: 'skill', filterIDs: [3300], targetAttr: 64, sourceAttr: 1482, operation: 'PostMul', penaltyGroup: 'default' }, // damageMultiplier mul damageMultiplierMultiplier [Gunnery]
+    { effectID: 8114, receiver: 'charges', filter: 'skill', filterIDs: [3319], targetAttr: 114, sourceAttr: 1482, operation: 'PostMul', penaltyGroup: 'postMul' }, // emDamage mul damageMultiplierMultiplier [Missile Launcher Operation]
+    { effectID: 8114, receiver: 'charges', filter: 'skill', filterIDs: [3319], targetAttr: 116, sourceAttr: 1482, operation: 'PostMul', penaltyGroup: 'postMul' }, // explosiveDamage mul damageMultiplierMultiplier [Missile Launcher Operation]
+    { effectID: 8114, receiver: 'charges', filter: 'skill', filterIDs: [3319], targetAttr: 117, sourceAttr: 1482, operation: 'PostMul', penaltyGroup: 'postMul' }, // kineticDamage mul damageMultiplierMultiplier [Missile Launcher Operation]
+    { effectID: 8114, receiver: 'charges', filter: 'skill', filterIDs: [3319], targetAttr: 118, sourceAttr: 1482, operation: 'PostMul', penaltyGroup: 'postMul' }, // thermalDamage mul damageMultiplierMultiplier [Missile Launcher Operation]
+    { effectID: 8114, receiver: 'drones', filter: 'skill', filterIDs: [3436], targetAttr: 64, sourceAttr: 1482, operation: 'PostMul', penaltyGroup: 'postMul' }, // damageMultiplier mul damageMultiplierMultiplier [Drones]
+    { effectID: 8114, receiver: 'fighters', filter: 'skill', filterIDs: [23069], targetAttr: 64, sourceAttr: 1482, operation: 'PostMul', penaltyGroup: 'postMul' }, // damageMultiplier mul damageMultiplierMultiplier [Fighters]
+    { effectID: 8114, receiver: 'modules', filter: 'skill', filterIDs: [3300], targetAttr: 160, sourceAttr: 244, operation: 'PostMul', penaltyGroup: 'postMul' }, // trackingSpeed mul trackingSpeedMultiplier [Gunnery]
+    { effectID: 8114, receiver: 'drones', filter: 'all', filterIDs: [], targetAttr: 160, sourceAttr: 244, operation: 'PostMul', penaltyGroup: 'postMul' }, // trackingSpeed mul trackingSpeedMultiplier
+    { effectID: 8114, receiver: 'fighters', filter: 'skill', filterIDs: [23069], targetAttr: 2234, sourceAttr: 1967, operation: 'PostMul', penaltyGroup: 'postMul' }, // fighterAbilityAttackMissileExplosionRadius mul aoeCloudSizeMultiplier [Fighters]
+    { effectID: 8114, receiver: 'fighters', filter: 'skill', filterIDs: [23069], targetAttr: 2125, sourceAttr: 1967, operation: 'PostMul', penaltyGroup: 'postMul' }, // fighterAbilityMissilesExplosionRadius mul aoeCloudSizeMultiplier [Fighters]
+    { effectID: 8114, receiver: 'ship', filter: 'all', filterIDs: [], targetAttr: 265, sourceAttr: 148, operation: 'PostMul', penaltyGroup: null }, // armorHP mul armorHPMultiplier
+    { effectID: 8114, receiver: 'charges', filter: 'skill', filterIDs: [3319], targetAttr: 654, sourceAttr: 1967, operation: 'PostMul', penaltyGroup: 'postMul' }, // aoeCloudSize mul aoeCloudSizeMultiplier [Missile Launcher Operation]
+    { effectID: 8114, receiver: 'ship', filter: 'all', filterIDs: [], targetAttr: 274, sourceAttr: 1492, operation: 'PostPercent', penaltyGroup: 'default' }, // shieldThermalDamageResonance boost shieldThermalDamageResistanceBonus
+    { effectID: 8114, receiver: 'ship', filter: 'all', filterIDs: [], targetAttr: 270, sourceAttr: 1467, operation: 'PostPercent', penaltyGroup: 'default' }, // armorThermalDamageResonance boost armorThermalDamageResistanceBonus
+    { effectID: 8114, receiver: 'ship', filter: 'all', filterIDs: [], targetAttr: 110, sourceAttr: 987, operation: 'PostPercent', penaltyGroup: 'default' }, // thermalDamageResonance boost thermalDamageResistanceBonus
+    // 11445 systemSensorStrengthBonus
+    { effectID: 11445, receiver: 'ship', filter: 'all', filterIDs: [], targetAttr: 211, sourceAttr: 1851, operation: 'PostPercent', penaltyGroup: 'default' }, // scanGravimetricStrength boost sensorStrengthBonus
+    { effectID: 11445, receiver: 'ship', filter: 'all', filterIDs: [], targetAttr: 209, sourceAttr: 1851, operation: 'PostPercent', penaltyGroup: 'default' }, // scanLadarStrength boost sensorStrengthBonus
+    { effectID: 11445, receiver: 'ship', filter: 'all', filterIDs: [], targetAttr: 210, sourceAttr: 1851, operation: 'PostPercent', penaltyGroup: 'default' }, // scanMagnetometricStrength boost sensorStrengthBonus
+    { effectID: 11445, receiver: 'ship', filter: 'all', filterIDs: [], targetAttr: 208, sourceAttr: 1851, operation: 'PostPercent', penaltyGroup: 'default' }, // scanRadarStrength boost sensorStrengthBonus
+    // 11946 systemSmallUpwellTurretDamage
+    { effectID: 11946, receiver: 'modules', filter: 'skill', filterIDs: [55034], targetAttr: 64, sourceAttr: 1493, operation: 'PostMul', penaltyGroup: 'default' }, // damageMultiplier mul smallWeaponDamageMultiplier [Small Vorton Projector]
+    // 11947 systemUpwellAoeCloudSize
+    { effectID: 11947, receiver: 'modules', filter: 'skill', filterIDs: [55033], targetAttr: 654, sourceAttr: 1967, operation: 'PostMul', penaltyGroup: 'postMul' }, // aoeCloudSize mul aoeCloudSizeMultiplier [Vorton Projector Operation]
+    // 11948 systemUpwellDamageMultiplier
+    { effectID: 11948, receiver: 'modules', filter: 'skill', filterIDs: [55033], targetAttr: 64, sourceAttr: 1482, operation: 'PostMul', penaltyGroup: 'postMul' }, // damageMultiplier mul damageMultiplierMultiplier [Vorton Projector Operation]
+    // 11953 systemUpwellAoeVelocity
+    { effectID: 11953, receiver: 'modules', filter: 'skill', filterIDs: [55033], targetAttr: 653, sourceAttr: 1483, operation: 'PostMul', penaltyGroup: 'postMul' }, // aoeVelocity mul aoeVelocityMultiplier [Vorton Projector Operation]
+    // 13098 systemCryostormOverloadBonus
+    { effectID: 13098, receiver: 'modules', filter: 'group', filterIDs: [5140], targetAttr: 6543, sourceAttr: 6548, operation: 'ModAdd', penaltyGroup: null }, // rigCryostormOverloadBonus increase systemCryostormOverloadBonus [Rig Synchronizer]
 ]
 
-const RECEIVER_PREDICATES: Record<Receiver, (m: ItemState) => boolean> = {
-    ship:                  () => false,  // ship is handled separately
-    turrets:               (m) => {
-        for (const eid of m.effectIDs) if (eid === 10 || eid === 34 || eid === 6995 || eid === 8037) return true
-        return false
-    },
-    missiles:              (m) => m.effectIDs.has(9) || m.effectIDs.has(101),
-    missileCharges:        () => false,  // applied via parent module's loaded charge
-    smartbombs:            (m) => m.groupID === SMART_BOMB_GROUP_ID,
-    shieldBoosters:        (m) => intersects(m.effectIDs, SHIELD_BOOSTER_EFFECT_IDS),
-    armorRepairers:        (m) => intersects(m.effectIDs, ARMOR_REPAIRER_EFFECT_IDS),
-    remoteShieldTransfer:  (m) => intersects(m.effectIDs, REMOTE_SHIELD_XFER_EFFECT_IDS),
-    remoteArmorRep:        (m) => intersects(m.effectIDs, REMOTE_ARMOR_REP_EFFECT_IDS),
-    energyNeut:            (m) => intersects(m.effectIDs, ENERGY_NEUTRALIZER_EFFECT_IDS),
-    energyNos:             (m) => intersects(m.effectIDs, ENERGY_NOSFERATU_EFFECT_IDS),
-    webifiers:             (m) => intersects(m.effectIDs, STASIS_WEB_EFFECT_IDS),
-    targetPainters:        (m) => intersects(m.effectIDs, TARGET_PAINTER_EFFECT_IDS),
-    drones:                () => false,  // drones handled separately
+/** Effects on SDE beacons for which pyfa has no handler in effects.py (so none
+ *  here): 3698 dungeonMaxTargetingRangeShip, 3794 dungeonMaxVelocityModifier,
+ *  3795 dungeonMiningLaserDurationBonus, 3796 dungeonTurretTrackingBonus. */
+export const SYSTEM_EFFECT_NO_PYFA_HANDLER: ReadonlyArray<number> = [3698, 3794, 3795, 3796]
+
+/** The effect has at least one SYSTEM_EFFECT_ROWS entry (beacon coverage audit). */
+export function systemEffectHasRow(effectID: number): boolean {
+    return SYSTEM_EFFECT_ROWS.some(r => r.effectID === effectID)
 }
 
-function intersects(a: ReadonlySet<number>, b: ReadonlySet<number>): boolean {
-    for (const x of a) if (b.has(x)) return true
-    return false
+function systemEffectMatches(row: SystemEffectRow, item: ItemState): boolean {
+    switch (row.filter) {
+        case 'skill':
+            for (const id of row.filterIDs) {
+                if (itemRequiresSkill(item, id)) return true
+            }
+            return false
+        case 'group':
+            return item.groupID === row.filterIDs[0]
+        case 'hasAttr':
+            return item.hasAttr(row.targetAttr)
+    }
+    return true
 }
 
-/** Apply an Effect Beacon (system effect) by reading its dogma attributes
- *  from the dataset and pushing the corresponding afflictions onto the
- *  fit's ship + modules + charges + drones per SYSTEM_EFFECT_SPECS. */
+/** Apply the chosen Effect Beacon (null/0 = none). Must run BEFORE skills
+ *  and modules: in pyfa beacon effects run at runTime 'early', ahead of the
+ *  'normal' effects that read the attributes they modify (Red Giant overload
+ *  bonuses read by the overheat effects). */
 export function applyLegacySystemEffect(
     ctx: FitContext,
     beaconTypeID: number | null | undefined,
@@ -2983,118 +3343,51 @@ export function applyLegacySystemEffect(
     const beacon = ctx.dataset.getType(beaconTypeID)
     if (!beacon) return
     const beaconAttrs = new Map(beacon.attributes.map(a => [a.id, a.v]))
-
-    const ship = ctx.ship
+    // pyfa getModifiedItemAttr: missing attribute = SDE defaultValue, then 0.
+    const read = (id: number): number =>
+        beaconAttrs.get(id) ?? ctx.dataset.attributes.get(id)?.defaultValue ?? 0
     const sourceID = `beacon:${beaconTypeID}`
 
-    for (const spec of SYSTEM_EFFECT_SPECS) {
-        const raw = beaconAttrs.get(spec.beaconAttr)
-        if (raw === undefined || raw === 0) continue
-        const value = spec.operation === 'PostPercent' ? raw / 100 : raw
-        const aff = {
-            sourceKind: 'module' as const,
-            sourceID,
-            operation: spec.operation,
-            value,
-            stackingGroup: null,
-        }
-
-        if (spec.receiver === 'ship') {
-            ship.addAffliction(spec.targetAttr, aff)
-            continue
-        }
-        if (spec.receiver === 'drones') {
-            for (const d of ctx.drones) d.addAffliction(spec.targetAttr, aff)
-            continue
-        }
-        if (spec.receiver === 'missileCharges') {
-            for (const m of ctx.modules) {
-                if (!m.charge) continue
-                if (!m.effectIDs.has(9) && !m.effectIDs.has(101)) continue
-                m.charge.addAffliction(spec.targetAttr, aff)
+    for (const eRef of beacon.effects) {
+        for (const row of SYSTEM_EFFECT_ROWS) {
+            if (row.effectID !== eRef.id) continue
+            let value = read(row.sourceAttr)
+            if (row.operation === 'PostPercent') value = value / 100
+            const aff = {
+                sourceKind: 'module' as const,
+                sourceID,
+                operation: row.operation,
+                value,
+                stackingGroup: row.penaltyGroup !== null ? `${row.penaltyGroup}:${row.targetAttr}` : null,
             }
-            continue
-        }
-        const predicate = RECEIVER_PREDICATES[spec.receiver]
-        for (const m of ctx.modules) {
-            if (!predicate(m)) continue
-            m.addAffliction(spec.targetAttr, aff)
-        }
-    }
-
-    // Legacy: missile-launcher charges (effects 9/101) get the same
-    // per-damage-type reduction as smartbombs via the
-    // `systemEffectDamageReduction` attribute (1686 — Triglavian Invasion)
-    // and `systemEffectDamageReduction2` (203 — Pochven storms). 1:N
-    // fan-out (one beacon attr → 4 damage attrs × 2 receiver
-    // populations) so kept inline rather than expressed in
-    // SYSTEM_EFFECT_SPECS.
-    const damageAttrs = [114, 116, 117, 118]
-    for (const beaconAttrID of [1686, 203]) {
-        const reduction = beaconAttrs.get(beaconAttrID) ?? 0
-        if (reduction === 0) continue
-        const aff = {
-            sourceKind: 'module' as const,
-            sourceID,
-            operation: 'PostPercent' as const,
-            value: reduction / 100,
-            stackingGroup: null,
-        }
-        for (const m of ctx.modules) {
-            if (m.groupID === SMART_BOMB_GROUP_ID) {
-                for (const attr of damageAttrs) m.addAffliction(attr, aff)
-                continue
+            // Target without the attribute: pyfa starts from the SDE defaultValue
+            // (__calculateValue), not from 0.
+            const base = ctx.dataset.attributes.get(row.targetAttr)?.defaultValue ?? 0
+            switch (row.receiver) {
+                case 'ship':
+                    ctx.ship.addAffliction(row.targetAttr, aff, base)
+                    break
+                case 'modules':
+                    for (const m of ctx.modules) {
+                        if (systemEffectMatches(row, m)) m.addAffliction(row.targetAttr, aff, base)
+                    }
+                    break
+                case 'charges':
+                    for (const m of ctx.modules) {
+                        if (m.charge && systemEffectMatches(row, m.charge)) m.charge.addAffliction(row.targetAttr, aff, base)
+                    }
+                    break
+                case 'drones':
+                    for (const d of ctx.drones) {
+                        if (systemEffectMatches(row, d)) d.addAffliction(row.targetAttr, aff, base)
+                    }
+                    break
+                case 'fighters':
+                    for (const f of ctx.fighters) {
+                        if (systemEffectMatches(row, f)) f.addAffliction(row.targetAttr, aff, base)
+                    }
+                    break
             }
-            if (m.charge && itemRequiresSkill(m.charge, SKILL_MISSILE_LAUNCHER_OP)) {
-                for (const attr of damageAttrs) m.charge.addAffliction(attr, aff)
-            }
-        }
-    }
-
-    // Wolf-Rayet small-weapon damage bonus (attr 1493). Same fan-out
-    // problem as 1686 — one beacon attr drives a damage scale on
-    // small turret modules (PostMul on damageMultiplier 64) AND on
-    // small missile launcher charges (PostMul on damage attrs 114-118).
-    // "Small" = the module's primary required skill is one of the
-    // frigate-class weapon skills.
-    const smallWeaponMul = beaconAttrs.get(1493) ?? 0
-    if (smallWeaponMul !== 0 && smallWeaponMul !== 1) {
-        const aff = {
-            sourceKind: 'module' as const,
-            sourceID,
-            operation: 'PostMul' as const,
-            value: smallWeaponMul,
-            stackingGroup: null,
-        }
-        for (const m of ctx.modules) {
-            const isSmallTurret = (m.effectIDs.has(10) || m.effectIDs.has(34) || m.effectIDs.has(6995))
-                && itemRequiresSkillOneOf(m, SMALL_TURRET_SKILL_IDS)
-            const isSmallMissile = (m.effectIDs.has(9) || m.effectIDs.has(101))
-                && itemRequiresSkillOneOf(m, SMALL_MISSILE_SKILL_IDS)
-            if (isSmallTurret) {
-                m.addAffliction(64 /* damageMultiplier */, aff)
-            } else if (isSmallMissile && m.charge) {
-                for (const attr of damageAttrs) m.charge.addAffliction(attr, aff)
-            }
-        }
-    }
-
-    // Module duration bonus (attr 66 — Omni Effect Beacon, -50 %).
-    // System-wide module-cycle scaling. PostPercent on attrs 73
-    // (`duration`) and 51 (`speed` / rate-of-fire). Negative values
-    // shorten cycles (more DPS / more reps).
-    const durationBonus = beaconAttrs.get(66) ?? 0
-    if (durationBonus !== 0) {
-        const aff = {
-            sourceKind: 'module' as const,
-            sourceID,
-            operation: 'PostPercent' as const,
-            value: durationBonus / 100,
-            stackingGroup: null,
-        }
-        for (const m of ctx.modules) {
-            m.addAffliction(73, aff)
-            m.addAffliction(51, aff)
         }
     }
 }
@@ -3333,7 +3626,7 @@ export function applyLegacyDisintegratorSpool(ctx: FitContext, spoolPercent: num
  * and Effect13096 (adaptiveShieldHardener, Reactive Shield Hardener) share.
  * Shield IDs are not numbered in that order: 271 EM, 274 Th, 273 Kin, 272 Exp.
  */
-const REACTIVE_HARDENER_LAYERS: ReadonlyArray<{ effectID: number; resonances: readonly [number, number, number, number] }> = [
+export const REACTIVE_HARDENER_LAYERS: ReadonlyArray<{ effectID: number; resonances: readonly [number, number, number, number] }> = [
     { effectID: 4928,  resonances: [ATTR_ARMOR_EM_RES, ATTR_ARMOR_THERM_RES, ATTR_ARMOR_KIN_RES, ATTR_ARMOR_EXP_RES] },
     { effectID: 13096, resonances: [ATTR_SHIELD_EM_RES, ATTR_SHIELD_THERM_RES, ATTR_SHIELD_KIN_RES, ATTR_SHIELD_EXP_RES] },
 ]
@@ -3382,13 +3675,16 @@ export function applyLegacyRAH(
     ctx: FitContext,
     damageProfile: { em: number; thermal: number; kinetic: number; explosive: number } | null,
 ): void {
-    if (!damageProfile) return
-    if (damageProfile.em + damageProfile.thermal + damageProfile.kinetic + damageProfile.explosive <= 0) return
+    // pyfa checks the module's override first, then the fit's profile: manual resists apply without a
+    // profile too (reactiveHardener.ts).
+    const adapt = !!damageProfile
+        && damageProfile.em + damageProfile.thermal + damageProfile.kinetic + damageProfile.explosive > 0
 
     for (const mod of ctx.modules) {
         if (mod.state !== 'ACTIVE' && mod.state !== 'OVERLOAD') continue
         const layer = REACTIVE_HARDENER_LAYERS.find(l => mod.effectIDs.has(l.effectID))
         if (!layer) continue
+        if (applyManualReactive(ctx, mod, layer.resonances) || !adapt || !damageProfile) continue
         const [resEm, resTherm, resKin, resExp] = layer.resonances
 
         const ship = ctx.ship
@@ -3508,6 +3804,7 @@ export function applyLegacyRAH(
                 stackingGroup: `default:${tgtAttr}`,
             })
         }
+        mod.reactive = { em: 1 - avg[0]!, thermal: 1 - avg[1]!, kinetic: 1 - avg[2]!, explosive: 1 - avg[3]!, manual: false }
     }
 }
 
@@ -3621,6 +3918,7 @@ export function applyLegacySubsystemAddPassive(ctx: FitContext): void {
  *  restores parity. */
 const LEGACY_HANDLED_HARDCODED_EFFECTS: ReadonlySet<number> = new Set([
     6658,  // Bastion Module — applyLegacyBastion
+    5030,  // shipBonusMiningDroneAmountPercentRookie — applyLegacyRookieMiningDrone
 ])
 
 /** Effects whose magnitude pyfa scales by the pilot's security status

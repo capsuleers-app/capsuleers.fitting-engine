@@ -18,6 +18,7 @@
  */
 
 import { ATTR, CHARGE_GROUP_ATTRS, REQUIRED_SKILL_PAIRS } from './constants'
+import type { IncomingCapDrain } from './capWarfare'
 
 /** Skills that mark a charge as a MISSILE for damage-module boosts — pyfa's
  *  own filter on the Ballistic Control System family (Effect763). */
@@ -38,6 +39,15 @@ const PYFA_GROUP_FILTERED_EFFECTS: ReadonlyMap<number, ReadonlySet<number>> = ne
     // `mod.item.group.name in ('Stasis Web', 'Warp Scrambler')`.
     [3495, new Set([52, 65])],
 ])
+
+/**
+ * Effects whose pyfa handlers extend a ship-domain Location* modifier to the drones (`fit.drones`) or
+ * the fighters (`fit.fighters`). Every other one (1444 effects at pin 42df937) goes through
+ * `fit.modules` only: a hull bonus to "remote shield boosters" or "mining lasers" filtered by skill does
+ * not reach the drones that require the same skill.
+ */
+const SHIP_LOCATION_REACHES_DRONES: ReadonlySet<number> = new Set([4575, 6581, 8114, 8119])
+const SHIP_LOCATION_REACHES_FIGHTERS: ReadonlySet<number> = new Set([6567, 8114, 12597])
 import type { ItemState } from './itemState'
 import type { FittingDataset, SdeModifierInfo, SdeType, SkillProfile } from './types'
 
@@ -105,6 +115,9 @@ export class FitContext {
      *  this set inside `applySourceItem` and skips matching effects on
      *  ship-mounted modules. Empty by default = no projected scram. */
     stoppedLocalEffectIDs: Set<number> = new Set()
+
+    /** Projected neuts/nos/cap transmitters on the fit (pyfa's Fit.__extraDrains), for the capSim. */
+    incomingCapDrains: IncomingCapDrain[] = []
 
     constructor(init: FitContextInit) {
         this.ship = init.ship
@@ -265,11 +278,18 @@ export class FitContext {
                 return root ? [root] : []
 
             case 'LocationModifier':
+                // On the ship = the items it holds: pyfa writes every such effect as
+                // fit.modules.filteredItem* on the attribute (Thermodynamics 3196, T3 subsystems/modes and
+                // boosters on heatDamage), NEVER on the hull. Modules without the attribute stay out (pyfa:
+                // 'heatDamage' in mod.item.attributes; a percentage boost of an absent attribute is a no-op).
+                if (root && root === this.ship && modifier.modifiedAttributeID !== undefined) {
+                    return this.modules.filter(m => m.hasAttr(modifier.modifiedAttributeID!))
+                }
                 return root ? [root] : []
 
             case 'LocationGroupModifier': {
                 if (!root || modifier.groupID === undefined) return []
-                return this.itemsInLocation(root).filter(it => it.groupID === modifier.groupID)
+                return this.locationTargets(root, effectID).filter(it => it.groupID === modifier.groupID)
             }
 
             case 'LocationRequiredSkillModifier': {
@@ -283,7 +303,7 @@ export class FitContext {
                 // Disruptor, so the module drained 5 GJ/s instead of 1 and the
                 // hull emptied in 45 s against pyfa's 90.
                 const groups = effectID === undefined ? undefined : PYFA_GROUP_FILTERED_EFFECTS.get(effectID)
-                if (groups) return this.itemsInLocation(root).filter(it => groups.has(it.groupID))
+                if (groups) return this.locationTargets(root, effectID).filter(it => groups.has(it.groupID))
                 if (modifier.skillTypeID === undefined) return []
                 const sid = modifier.skillTypeID
                 // DIRECT skill match (Pyfa-parity). DO NOT use transitive
@@ -297,7 +317,7 @@ export class FitContext {
                 // both the HAMs and Light Missiles modifiers fire on the
                 // ammo (1.25 × 1.25 = 1.5625× extra damage). Direct
                 // matching only fires the HAMs modifier (1.25×).
-                return this.itemsInLocation(root).filter(it => itemRequiresSkill(it, sid))
+                return this.locationTargets(root, effectID).filter(it => itemRequiresSkill(it, sid))
             }
 
             case 'OwnerRequiredSkillModifier': {
@@ -340,13 +360,25 @@ export class FitContext {
      * Items that count as "located in" a given root. The exact set depends
      * on the root kind:
      *   - Ship: the ship itself + every module + active drone/fighter +
-     *     subsystems + mode + charges
+     *     subsystems + mode + charges (Location* modifiers: see locationTargets)
      *   - Character: every char-attached item (the character itself,
      *     implants, boosters)
      *   - Anything else: just the root (no spreading)
      *
      * This mirrors Pyfa's location semantics.
      */
+    /**
+     * itemsInLocation for the Location* modifiers: on the ship, drones and fighters only for the effects
+     * pyfa extends to them (effectID undefined = none).
+     */
+    private locationTargets(root: ItemState, effectID?: number): ItemState[] {
+        const items = this.itemsInLocation(root)
+        if (root !== this.ship) return items
+        const drones = effectID !== undefined && SHIP_LOCATION_REACHES_DRONES.has(effectID)
+        const fighters = effectID !== undefined && SHIP_LOCATION_REACHES_FIGHTERS.has(effectID)
+        return items.filter(it => !((it.kind === 'drone' && !drones) || (it.kind === 'fighter' && !fighters)))
+    }
+
     private itemsInLocation(root: ItemState): ItemState[] {
         if (root === this.ship) {
             const out: ItemState[] = [this.ship]
@@ -370,9 +402,12 @@ export class FitContext {
     }
 }
 
-/** True when the item declares the given skill as one of its requirements. */
+/** True when the item declares the given skill as one of its requirements. A level-0 requirement does
+ *  not count: pyfa reads CCP's requiredskillsfortypes, which omits it (today only Citizen Miner, which gets
+ *  no skill or hull bonus in pyfa). */
 export function itemRequiresSkill(item: ItemState, skillID: number): boolean {
-    for (const [skillAttr] of REQUIRED_SKILL_PAIRS) {
+    for (const [skillAttr, levelAttr] of REQUIRED_SKILL_PAIRS) {
+        if (item.getBase(levelAttr) === 0) continue
         if (item.getBase(skillAttr) === skillID) return true
     }
     return false
