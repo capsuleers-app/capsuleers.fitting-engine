@@ -32,6 +32,10 @@ byte-for-byte what it was before they existed):
     "commandFits":   [ {"fit": <fit-spec>, "active": true} ]
     "projectedFits": [ {"fit": <fit-spec>, "amount": 1,
                         "projectionRange": null, "active": true} ]
+    "projected":     [ {"typeID": .., "state": "ACTIVE", "chargeTypeID": ..?,
+                        "projectionRange": null} ]
+                                    single projected modules (pyfa's "Projected"
+                                    list), added as the GUI adds them
   Module states: "OVERLOAD" (the engine's name) is "OVERHEATED" here.
   Nested fit-specs are built like a top-level one, but their own
   commandFits/projectedFits are NOT followed (pyfa skips command fits while it
@@ -251,6 +255,35 @@ def build_fit(spec):
             fit.projectedModules.append(beacon)
             if beacon not in fit.projectedModules:
                 raise ValueError("system effect %s not projectable" % tid)
+
+    for pm in spec.get("projected") or []:
+        tid = pm["typeID"]
+        if not _known(tid):
+            _miss(tid, "projected")
+            continue
+        # gui/fitCommands/calc/module/projectedAdd.py: Module(item) in the
+        # requested state, clamped by canHaveState(projectedOnto=fit), with its
+        # charge if valid, appended to fit.projectedModules (HandledProjectedModList
+        # drops a type that is not projectable).
+        pmod = Module(_item(tid))
+        st = _STATE.get(pm.get("state", "ACTIVE"), 1)
+        st = min(st, int(pmod.getMaxState()))
+        pmod.state = FittingModuleState(st)
+        can = pmod.canHaveState(pmod.state, projectedOnto=fit)
+        if can is not True:
+            pmod.state = can
+        if pm.get("chargeTypeID"):
+            if not _known(pm["chargeTypeID"]):
+                _miss(pm["chargeTypeID"], "projected-charge")
+            else:
+                ch = _item(pm["chargeTypeID"])
+                if pmod.isValidCharge(ch):
+                    pmod.charge = ch
+        if pm.get("projectionRange") is not None:
+            pmod.projectionRange = float(pm["projectionRange"])
+        fit.projectedModules.append(pmod)
+        if pmod not in fit.projectedModules:
+            raise ValueError("projected module %s not projectable" % tid)
 
     if "factorReload" in spec:
         fit.factorReload = bool(spec["factorReload"])
@@ -485,6 +518,23 @@ def mining_stats(fit):
 _RED_GIANTS = tuple("Class %d Red Giant Effects" % i for i in range(1, 7))
 
 
+def incoming_reps_stats(fit):
+    # Remote repairs RECEIVED from projected sources (projected modules and
+    # projected fits), after pyfa's diminishing returns: Fit._getApplied*Rr,
+    # the values fit.tank adds to the fit's own repairs. HP/s; every fit emits
+    # them (0 without projections). A sub-second cycle makes pyfa divide by
+    # int(cycleTime) == 0: null, like the other ZeroDivisionErrors.
+    out = {}
+    for key, getter in (("shield", fit._getAppliedShieldRr), ("armor", fit._getAppliedArmorRr),
+                        ("hull", fit._getAppliedHullRr), ("armorPreSpool", fit._getAppliedArmorPreSpoolRr),
+                        ("armorFullSpool", fit._getAppliedArmorFullSpoolRr)):
+        try:
+            out[key] = _num(getter())
+        except ZeroDivisionError:
+            out[key] = None
+    return {"incomingReps": out}
+
+
 def bombing_stats(fit):
     from eos.const import FittingModuleState
     env = 1.0
@@ -568,6 +618,7 @@ def compute_spec(spec):
         rec["stats"].update(remote_reps_stats(fit, spec))
         rec["stats"].update(mining_stats(fit))
         rec["stats"].update(bombing_stats(fit))
+        rec["stats"].update(incoming_reps_stats(fit))
         rec["ok"] = True
         if dropped:
             rec["dropped"] = dropped

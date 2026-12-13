@@ -31,6 +31,8 @@ import type { ItemState } from './itemState'
 import type { FitContext } from './fitContext'
 import { itemRequiresSkill } from './fitContext'
 import type {
+    CommandBonus,
+    CommandLink,
     FittingDataset,
     ModifierAffliction,
     ModifierOperation,
@@ -144,7 +146,10 @@ function scaleForPipeline(
  * implant or booster — and only then `outgoing`, by which point each implant's
  * bonus attribute already carries the whole set multiplier.
  */
-export type ApplyPass = 'all' | 'peer' | 'outgoing' | 'earliest'
+// 'projected': items of an already-computed projected fit: ONLY the modifiers towards the target
+// (domain targetID), like pyfa which under forceProjected runs only 'projected' effects (no own effects,
+// overheat or charge bonuses, already part of the source fit's own calculation).
+export type ApplyPass = 'all' | 'peer' | 'outgoing' | 'earliest' | 'projected'
 
 /**
  * Effects pyfa runs at `runTime = 'earliest'` — ahead of every other effect of
@@ -213,7 +218,7 @@ export function applySourceItem(
         // via the Projected panel), the corresponding local module effect
         // doesn't fire. Other local items (drones, fighters, implants)
         // are out of scope for ship-mounted prop modules.
-        if (isLocalModule && ctx.stoppedLocalEffectIDs.has(eid)) continue
+        if (isLocalModule && pass !== 'projected' && ctx.stoppedLocalEffectIDs.has(eid)) continue
         // A booster's DRAWBACKS are opt-in and default to off (pyfa:
         // `BoosterSideEffect.active = False`). Applying them unconditionally
         // penalises a pilot who never rolled them — a Strong Blue Pill was
@@ -224,6 +229,7 @@ export function applySourceItem(
         if (!effect) continue
         if (!source.appliesAtState(effect)) continue
         for (const mi of effect.modifierInfo) {
+            if (pass === 'projected' && mi.domain !== 'targetID' && mi.domain !== 'target') continue
             if (pass === 'peer' || pass === 'outgoing') {
                 const peer = isPeerModifier(source, mi, ctx, effect.id)
                 if (pass === 'peer' ? !peer : peer) continue
@@ -329,9 +335,10 @@ export function applyLegacyFighterProjection(
     if (fighter.effectIDs.has(6435)) {
         const pen = fighter.getFinal(ATTR_FIGHTER_WEB_SPEED_PEN, 0)
         if (pen !== 0) {
+            const [srcKind, srcID] = fighter.afflictionSource('fighter')
             ctx.ship.addAffliction(ATTR_MAX_VEL, {
-                sourceKind: 'fighter',
-                sourceID: fighter.id,
+                sourceKind: srcKind,
+                sourceID: srcID,
                 operation: 'PostPercent',
                 value: pen / 100,
                 stackingGroup: `default:${ATTR_MAX_VEL}`,
@@ -413,9 +420,10 @@ export function applyOneModifier(
     // (the Siege Module slows the ship unpenalised while penalising a torpedo's
     // velocity). See computeStackingGroup.
     for (const target of targets) {
+        const [srcKind, srcID] = source.afflictionSource(mapSourceKind(source.kind))
         const affliction: ModifierAffliction = {
-            sourceKind: mapSourceKind(source.kind),
-            sourceID: source.id,
+            sourceKind: srcKind,
+            sourceID: srcID,
             operation: op,
             value,
             stackingGroup: computeStackingGroup(source, mi, dataset, effect, target, ctx),
@@ -1848,6 +1856,9 @@ interface ProjectionDef {
      *  Tracking Computer). Default false (hostile EWAR). Gates on
      *  `disallowAssistance` instead of `disallowOffensiveModifiers`. */
     friendly?: boolean
+    /** Drone effects (6690-6694): no range falloff, full effect when maxRange >= distance (pyfa:
+     *  `if maxRange < (projectionRange or 0): return`). */
+    entity?: boolean
 }
 
 /**
@@ -1987,6 +1998,21 @@ const PROJECTION_EWAR_DEFS: ReadonlyArray<ProjectionDef> = [
             { srcAttr: ATTR_FALLOFF_BONUS,        tgtAttr: ATTR_FALLOFF },
         ],
     },
+    // Drone entity effects (web / paint / damp / track drones).
+    { effectID: 6690, target: { kind: 'ship' }, entity: true, pairs: [{ srcAttr: ATTR_SPEED_FACTOR, tgtAttr: ATTR_MAX_VELOCITY }] },
+    { effectID: 6692, target: { kind: 'ship' }, entity: true, pairs: [{ srcAttr: ATTR_SIGNATURE_RADIUS_BONUS_LEGACY, tgtAttr: ATTR_SIGNATURE_RADIUS }] },
+    { effectID: 6693, target: { kind: 'ship' }, entity: true, pairs: [
+        { srcAttr: ATTR_MAX_TARGET_RANGE_BONUS, tgtAttr: ATTR_MAX_TARGET_RANGE },
+        { srcAttr: ATTR_SCAN_RESOLUTION_BONUS,  tgtAttr: ATTR_SCAN_RESOLUTION },
+    ] },
+    { effectID: 6694,
+      target: { kind: 'modulesRequiringSkill', skillID: SKILL_GUNNERY },
+      entity: true,
+      pairs: [
+          { srcAttr: ATTR_TRACKING_SPEED_BONUS, tgtAttr: ATTR_TRACKING_SPEED },
+          { srcAttr: ATTR_MAX_RANGE_BONUS,      tgtAttr: ATTR_MAX_RANGE },
+          { srcAttr: ATTR_FALLOFF_BONUS,        tgtAttr: ATTR_FALLOFF },
+      ] },
 ]
 
 /**
@@ -2008,7 +2034,8 @@ function applyProjectionEwarEffect(
 ): void {
     const optimal = srcMod.getFinal(ATTR_RANGE_OPTIMAL, 0)
     const falloff = srcMod.getFinal(ATTR_RANGE_FALLOFF, 0)
-    const factor = calculateProjectionRangeFactor(optimal, falloff, distance)
+    let factor = calculateProjectionRangeFactor(optimal, falloff, distance)
+    if (def.entity === true) factor = distance !== undefined && distance !== null && optimal < distance ? 0 : 1
     if (factor === 0) return
 
     // Honour the appropriate gate flag on the target ship. Hostile EWAR
@@ -2020,12 +2047,16 @@ function applyProjectionEwarEffect(
     const pushAffliction = (target: ItemState, srcAttr: number, tgtAttr: number) => {
         const raw = srcMod.getFinal(srcAttr, 0)
         if (raw === 0) return
+        // The attribute's "default" penalty group, like pyfa's handlers (stackingPenalties=True with no
+        // penaltyGroup): the projection is penalised together with the modules and local buffs on the same
+        // attribute (e.g. painter + MWD bloom, Remote Sensor Booster + Sensor Optimization).
+        const [srcKind, srcID] = srcMod.afflictionSource('module')
         target.addAffliction(tgtAttr, {
-            sourceKind: 'module',  // projected hostile module
-            sourceID: srcMod.id,
+            sourceKind: srcKind,
+            sourceID: srcID,
             operation: 'PostPercent',
             value: (raw / 100) * factor,
-            stackingGroup: `proj:${def.effectID}:${tgtAttr}`,
+            stackingGroup: `default:${tgtAttr}`,
         })
     }
 
@@ -2135,6 +2166,52 @@ export function buildRemoteRepReport(
         return { layer: def.layer, perSecond: amount / cycleSec, effectID: def.effectID }
     }
     return null
+}
+
+/** One remote repair received (an entry of pyfa's fit._shieldRr/_armorRr/_hullRr): HP per cycle already
+ *  scaled by range, cycle in seconds; spoolMax/spoolStep only for the Mutadaptive (7166). */
+export interface IncomingRep {
+    layer: 'SHIELD' | 'ARMOR' | 'HULL'
+    amount: number
+    cycleSec: number
+    mutadapt: boolean
+    spoolMax: number
+    spoolStep: number
+}
+
+const NANITE_REPAIR_PASTE_TYPE_ID = 28668
+
+/** The remote-repair entries a projected source adds to the fit, port of the pyfa handlers 6185 (hull),
+ *  6186 (shield), 6188 (armor), 6651 (ancillary armor: x3 with Nanite Repair Paste), 6652 (ancillary
+ *  shield), 6687-6689 (maintenance drones: no falloff, nothing if maxRange < distance), 7166 (Mutadaptive,
+ *  spool). A target with disallowAssistance receives none. */
+export function collectIncomingReps(src: ItemState, distance: number | undefined | null, ctx: FitContext): IncomingRep[] {
+    if (ctx.ship.getFinal(ATTR_DISALLOW_ASSISTANCE, 0) > 0) return []
+    const d = distance ?? undefined
+    const factor = calculateProjectionRangeFactor(src.getFinal(ATTR_RANGE_OPTIMAL, 0), src.getFinal(ATTR_RANGE_FALLOFF, 0), d)
+    const cycle = src.getFinal(ATTR_DURATION_MS, 0) / 1000
+    const out: IncomingRep[] = []
+    const rep = (layer: IncomingRep['layer'], amount: number): IncomingRep =>
+        ({ layer, amount, cycleSec: cycle, mutadapt: false, spoolMax: 0, spoolStep: 0 })
+    if (src.effectIDs.has(6185)) out.push(rep('HULL', src.getFinal(ATTR_HULL_REP_AMOUNT, 0) * factor))
+    if (src.effectIDs.has(6186)) out.push(rep('SHIELD', src.getFinal(ATTR_SHIELD_REP_AMOUNT, 0) * factor))
+    if (src.effectIDs.has(6188)) out.push(rep('ARMOR', src.getFinal(ATTR_ARMOR_REP_AMOUNT, 0) * factor))
+    if (src.effectIDs.has(6651)) {
+        const multiplier = src.charge !== null && src.charge.typeID === NANITE_REPAIR_PASTE_TYPE_ID ? 3 : 1
+        out.push(rep('ARMOR', src.getFinal(ATTR_ARMOR_REP_AMOUNT, 0) * multiplier * factor))
+    }
+    if (src.effectIDs.has(6652)) out.push(rep('SHIELD', src.getFinal(ATTR_SHIELD_REP_AMOUNT, 0) * factor))
+    if (src.effectIDs.has(6687) || src.effectIDs.has(6688) || src.effectIDs.has(6689)) {
+        const inRange = !(d !== undefined && src.getFinal(ATTR_RANGE_OPTIMAL, 0) < d)
+        if (inRange && src.effectIDs.has(6687)) out.push(rep('ARMOR', src.getFinal(ATTR_ARMOR_REP_AMOUNT, 0)))
+        if (inRange && src.effectIDs.has(6688)) out.push(rep('SHIELD', src.getFinal(ATTR_SHIELD_REP_AMOUNT, 0)))
+        if (inRange && src.effectIDs.has(6689)) out.push(rep('HULL', src.getFinal(ATTR_HULL_REP_AMOUNT, 0)))
+    }
+    if (src.effectIDs.has(7166)) {
+        out.push({ layer: 'ARMOR', amount: src.getFinal(ATTR_ARMOR_REP_AMOUNT, 0) * factor, cycleSec: cycle,
+            mutadapt: true, spoolMax: src.getFinal(2797, 0), spoolStep: src.getFinal(2796, 0) })
+    }
+    return out
 }
 
 /** Cap warfare effect IDs — neut (drain), nos (drain w/ refund), RCT
@@ -2668,19 +2745,38 @@ const OPERATION_BY_DBUFF_NAME: Record<string, ModifierOperation> = {
     PostAssignment: 'PostAssign',
 }
 
-/**
- * Active Command Bursts loaded with a buff charge, applied to the fit that
- * carries them too (as in game). Port of pyfa `Fit.addCommandBonus` +
- * `__runCommandBoosts`: ONE entry per warfareBuffID across the whole fit,
- * replaced only by a strictly larger |value| (first wins ties), so two bursts
- * with the same charge don't add up. Must run BEFORE applyLegacyPropMods:
- * pyfa applies command boosts at the end of the 'normal' runTime and the
- * AB/MWD effects (6730/6731) are runTime 'late', so Rapid Deployment
- * (speedFactor) feeds max velocity.
- */
-export function applyLegacyCommandBursts(ctx: FitContext): void {
-    const bonuses = new Map<number, { value: number; mod: ItemState }>()
-    for (const mod of ctx.modules) {
+/** One entry of pyfa's `Fit.commandBonuses`: buff value and who carries it
+ *  (provenance for `derived.commandBonuses` and the affliction's source). */
+interface CommandBonusEntry {
+    value: number
+    kind: CommandBonus['sourceKind']
+    index: number // into commandLinks / commandFits; -1 for LOCAL
+    sourceID: string
+    affKind: ModifierAffliction['sourceKind']
+    affID: string
+}
+
+/** `Fit.addCommandBonus`: ONE entry per warfareBuffID, replaced only by a
+ *  strictly larger |value| (the first inserted wins ties). */
+function addCommandBonus(bonuses: Map<number, CommandBonusEntry>, buffID: number, b: CommandBonusEntry): void {
+    const prev = bonuses.get(buffID)
+    if (!prev || Math.abs(prev.value) < Math.abs(b.value)) bonuses.set(buffID, b)
+}
+
+/** An ACTIVE, loaded command burst: the module and one (warfareBuffID,
+ *  value), read like pyfa effects 6732-6736 (ID from the charge, value from
+ *  the module). */
+export interface BurstSource {
+    mod: ItemState
+    buffID: number
+    value: number
+}
+
+/** The buffs of the active, loaded command bursts of a module list, in
+ *  module order then warfareBuffN order (pyfa's addCommandBonus order). */
+export function collectBursts(modules: readonly ItemState[]): BurstSource[] {
+    const out: BurstSource[] = []
+    for (const mod of modules) {
         if (mod.state !== 'ACTIVE' && mod.state !== 'OVERLOAD') continue
         let isBurst = false
         for (const eid of COMMAND_BURST_EFFECT_IDS) {
@@ -2697,17 +2793,131 @@ export function applyLegacyCommandBursts(ctx: FitContext): void {
             if (buffID === 0) continue
             const value = mod.getFinal(valueAttr, 0)
             if (value === 0) continue
-            const prev = bonuses.get(buffID)
-            if (!prev || Math.abs(prev.value) < Math.abs(value)) bonuses.set(buffID, { value, mod })
+            out.push({ mod, buffID, value })
         }
     }
-    for (const [buffID, b] of bonuses) applyCommandBuff(buffID, b.value, b.mod, ctx)
+    return out
+}
+
+/** The bursts of a command fit (commandFits[index]) already computed with its own skills. */
+export interface CommandFitBursts {
+    index: number
+    bursts: BurstSource[]
+}
+
+/**
+ * Command buffs on the fit, port of pyfa `Fit.addCommandBonus` +
+ * `__applyCommandLinks` + `__runCommandBoosts`. Insertion order as pyfa:
+ * (1) the active command fits (computed first, CalcType.COMMAND), (2) the
+ * active generic links, (3) the local bursts (active Command Bursts loaded
+ * with a buff charge, applied to the fit that carries them too, as in game).
+ * Two bursts with the same charge don't add up. Must run BEFORE
+ * applyLegacyPropMods: pyfa applies command boosts at the end of the 'normal'
+ * runTime and the AB/MWD effects (6730/6731) are runTime 'late', so Rapid
+ * Deployment (speedFactor) feeds max velocity. Returns the applied buffs
+ * (`derived.commandBonuses`).
+ */
+export function applyLegacyCommandBursts(
+    ctx: FitContext,
+    fits: readonly CommandFitBursts[] = [],
+    links: readonly CommandLink[] = [],
+): CommandBonus[] {
+    const bonuses = new Map<number, CommandBonusEntry>()
+    for (const f of fits) {
+        for (const b of f.bursts) {
+            addCommandBonus(bonuses, b.buffID, {
+                value: b.value, kind: 'FIT', index: f.index, sourceID: b.mod.id,
+                affKind: 'fleet', affID: `fit:${f.index}:${b.mod.id}`,
+            })
+        }
+    }
+    links.forEach((link, i) => {
+        if (!link.active) return
+        const def = COMMAND_LINK_DEFS.get(link.linkType)
+        if (!def) return // pyfa: "Unknown command link type", no buff
+        const multiplier = commandLinkMultiplier(link.strength, link.mindlink)
+        for (const buffID of def) {
+            const base = WARFARE_LINK_BASE_VALUES.get(buffID)
+            if (base === undefined) continue
+            addCommandBonus(bonuses, buffID, {
+                value: base * multiplier, kind: 'LINK', index: i, sourceID: link.linkType,
+                affKind: 'fleet', affID: `link:${i}`,
+            })
+        }
+    })
+    for (const b of collectBursts(ctx.modules)) {
+        addCommandBonus(bonuses, b.buffID, {
+            value: b.value, kind: 'LOCAL', index: -1, sourceID: b.mod.id, affKind: 'module', affID: b.mod.id,
+        })
+    }
+    const applied: CommandBonus[] = []
+    for (const [buffID, b] of bonuses) {
+        applyCommandBuff(buffID, b.value, b.affKind, b.affID, ctx)
+        applied.push({
+            warfareBuffID: buffID, value: b.value, sourceKind: b.kind,
+            sourceIndex: b.index >= 0 ? b.index : null, sourceID: b.sourceID,
+        })
+    }
+    return applied
+}
+
+// Generic command links: port of pyfa `eos/saveddata/commandLink.py`
+// (COMMAND_LINK_DEFS, WARFARE_LINK_BASE_VALUES, getLinkMultiplier). Twin of
+// commandLinkDefs in Go. "all" = sorted union of the "<category>_all" buffs.
+const COMMAND_LINK_DEFS: ReadonlyMap<string, readonly number[]> = new Map<string, readonly number[]>([
+    ['shield_all', [10, 11, 12]],
+    ['shield_harmonizing', [10]],
+    ['shield_active', [11]],
+    ['shield_extension', [12]],
+    ['armor_all', [13, 14, 15]],
+    ['armor_energizing', [13]],
+    ['armor_rapid', [14]],
+    ['armor_reinforcement', [15]],
+    ['skirmish_all', [20, 60, 21, 22]],
+    ['skirmish_evasive', [20, 60]],
+    ['skirmish_interdiction', [21]],
+    ['skirmish_rapid', [22]],
+    ['information_all', [16, 26, 17, 18, 19]],
+    ['info_sensor', [16, 26]],
+    ['info_superiority', [17]],
+    ['info_hardening', [18, 19]],
+    ['expedition_all', [2464, 2465, 2466, 2468, 2481]],
+    ['expedition_pinpointing', [2466, 2481]],
+    ['expedition_reach', [2465]],
+    ['expedition_strength', [2464, 2468]],
+    ['mining_all', [23, 24, 25]],
+    ['mining_field', [23]],
+    ['mining_optimization', [24]],
+    ['mining_preservation', [25]],
+    ['all', [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 60, 2464, 2465, 2466, 2468, 2481]],
+])
+
+/** buffID → base value (pyfa: the live command burst charges' warfareBuffXMultiplier). */
+const WARFARE_LINK_BASE_VALUES: ReadonlyMap<number, number> = new Map([
+    [10, -8.0], [11, -8.0], [12, 8.0],
+    [13, -8.0], [14, -8.0], [15, 8.0],
+    [20, -6.0], [60, -6.0], [21, 12.0], [22, 12.0],
+    [16, 9.0], [26, 18.0], [17, 9.0], [18, 18.0], [19, -9.0],
+    [2464, 8.0], [2465, 20.0], [2466, -8.0], [2468, 8.0], [2481, -8.0],
+    [23, 40.0], [24, -15.0], [25, -15.0],
+])
+
+/** The accepted `linkType` keys, in pyfa's order. */
+export const COMMAND_LINK_TYPES: readonly string[] = [...COMMAND_LINK_DEFS.keys()]
+
+/** pyfa getLinkMultiplier: max skills (×1.5) × T2 burst (×1.25) × hull bonus
+ *  (strength %/level at level V) × mindlink (×1.25), same multiplication order. */
+export function commandLinkMultiplier(strength: number, mindlink: boolean): number {
+    const shipMultiplier = 1.0 + (strength / 100.0) * 5
+    const mindlinkMultiplier = mindlink ? 1.25 : 1.0
+    return 1.5 * 1.25 * shipMultiplier * mindlinkMultiplier
 }
 
 function applyCommandBuff(
     buffID: number,
     value: number,
-    sourceMod: ItemState,
+    affKind: ModifierAffliction['sourceKind'],
+    affID: string,
     ctx: FitContext,
 ): void {
     const dbuff = ctx.dataset.dbuffCollections.get(buffID)
@@ -2762,8 +2972,8 @@ function applyCommandBuff(
     // PostPercent modifiers, drastically over-tanking the resists
     // (Legion fixture: 2-3 pp overshoot per damage type).
     const affliction = (operation: ModifierOperation, attrID: number) => ({
-        sourceKind: 'module' as const,
-        sourceID: sourceMod.id,
+        sourceKind: affKind,
+        sourceID: affID,
         operation,
         value: scaledValue,
         stackingGroup: `default:${attrID}`,

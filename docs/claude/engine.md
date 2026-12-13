@@ -33,7 +33,13 @@ capacitor, navigation, targeting, fitting, projected, structure).
   `runTime='earliest'`, the Rig Synchronizer set count) runs for all modules
   first, so module order cannot change a synchronizer's bonus. Command bursts run BEFORE the
   propmods (Rapid Deployment feeds velocity), one entry per warfareBuffID like pyfa's
-  `addCommandBonus`. Overload: ONLY the category-5 dogma effects (`appliesAtState`), no legacy
+  `addCommandBonus`, in order command fits (`commandFits`, computed first alone by `nestedState`, own skills
+  or All V) → generic links (`commandLinks`, `COMMAND_LINK_DEFS`/`WARFARE_LINK_BASE_VALUES` from
+  commandLink.py) → local bursts. Projection pass: single `projected` sources first (bare items), then
+  `projectedFits` (items of the already-computed source fit, pass `'projected'` = targetID domain only; drones
+  once per active drone and fighters at range 0, modules at `projectionRange`, all × `amount`).
+  `collectIncomingReps` → `derived.incomingReps` (diminishing returns of `_getApplied*Rr`). Contract for the
+  site: `../../docs/claude/fitting-fleet-contract.md`. Overload: ONLY the category-5 dogma effects (`appliesAtState`), no legacy
   handler (it doubled them: overheated MWD +50% +50%). Fixtures and the diff corpus never overheat:
   covered by the Overload cases of `test/smoke-node.mjs`.
 - `modifierEngine.ts` — the dispatcher. `applySourceItem` + `applyOneModifier`
@@ -102,7 +108,11 @@ capacitor, navigation, targeting, fitting, projected, structure).
   per-module drain dedupe — a module pays its activation cap cost ONCE even when
   it carries multiple discharge-bearing effects, mirroring pyfa's per-module
   `capUse`; the lone SDE type that needs this is "Dual Afocal Light Laser I"
-  (6633), the only one with two discharge effects 10+263).
+  (6633), the only one with two discharge effects 10+263); a local nos is a fill
+  (pyfa's 6197 force), and the projected drains of `ctx.incomingCapDrains` come last.
+- `capWarfare.ts` — projected cap warfare = pyfa's `Fit.addDrain` (101 Void bombs, 6184, 6187, 6197, 6216,
+  6434 x squadron, 6477, 6691), collected at step 6 per source and copy; the same number goes to
+  `derived.projected[].perSecond`. A runTime 'normal' single reads the signature without the MWD.
 - `constants.ts` (`ATTR`, `OPERATION_BY_SDE_CODE`, `LEGACY_EFFECT_IDS`,
   `OUT_OF_SCOPE_EFFECT_IDS`), `fitContext.ts`, `itemState.ts`,
   `modifiedAttribute.ts`, `profiles.ts` (damage/target presets, All-V),

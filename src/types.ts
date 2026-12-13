@@ -539,6 +539,35 @@ export interface DerivedStats {
     mining: MiningStats
     /** Bombs needed to kill the fit per damage type, index = Covert Ops level 0..5 (pyfa "Bombing" view). */
     bombing: BombingStats
+    /** Command buffs applied to the fit (command fits, generic links, local bursts). */
+    commandBonuses: CommandBonus[]
+    /** Remote repairs received from projected sources, after pyfa's diminishing returns. */
+    incomingReps: IncomingRemoteReps
+}
+
+/** Remote repairs received per second from the projected sources (single `projected` and
+ *  `projectedFits`), after pyfa's diminishing returns (Fit._getApplied*Rr: the weight uses the cycle
+ *  truncated to whole seconds, RR_ADDITION 7000, RR_MULTIPLIER 20). Mutadaptive armor at pyfa's default
+ *  spool (1), at 0 and at 1. Not added to `derived.tank` (pyfa adds them in fit.tank). */
+export interface IncomingRemoteReps {
+    shield: number
+    armor: number
+    hull: number
+    armorPreSpool: number
+    armorFullSpool: number
+}
+
+/** A command buff applied to the fit (pyfa `Fit.commandBonuses` after addCommandBonus: one entry per
+ *  warfareBuffID, the larger |value| wins, the first inserted on ties). `sourceKind`: 'FIT' (a module of
+ *  `commandFits[sourceIndex]`, `sourceID` = its id in the booster fit), 'LINK' (`commandLinks[sourceIndex]`,
+ *  `sourceID` = linkType), 'LOCAL' (a burst of the fit, `sourceIndex` null, `sourceID` = module id). Order =
+ *  pyfa's insertion order (command fits, links, local bursts). */
+export interface CommandBonus {
+    warfareBuffID: number
+    value: number
+    sourceKind: 'FIT' | 'LINK' | 'LOCAL'
+    sourceIndex: number | null
+    sourceID: string
 }
 
 /** Yield and asteroid drain (yield + waste) in m³/s, pyfa Fit.calculatemining: modules (miners), drones
@@ -621,6 +650,38 @@ export interface FitWarning {
  * the fit's own ship as the target). Used for previewing PvP scenarios:
  * "what does my ship look like under ECM / web / damp?".
  */
+/** Generic command link (pyfa's "burst list", `eos/saveddata/commandLink.py`): a link type (key of pyfa's
+ *  COMMAND_LINK_DEFS, see `COMMAND_LINK_TYPES`), the booster hull bonus strength in %/level (0..5), the
+ *  mindlink and the switch. No booster fit: the values are pyfa's (max skills, T2 bursts). */
+export interface CommandLink {
+    linkType: string
+    strength: number
+    mindlink: boolean
+    active: boolean
+}
+
+/** A whole fit that gives its command bursts to the main fit (pyfa commandFits, CalcType.COMMAND). The
+ *  booster is computed with ITS OWN skills (`skillProfile` absent = All V) and without its own command/
+ *  projected fits, links, beacon or spool: one nesting level, like pyfa. */
+export interface CommandFit {
+    fit: Fit
+    skillProfile?: SkillProfile
+    active: boolean
+}
+
+/** A whole fit projecting its modules, drones and fighters onto the fit (pyfa projectedFits,
+ *  CalcType.PROJECTED), after the local calculation and after the single `projected` sources. `amount` =
+ *  identical copies (every effect repeated, < 1 = none); `projectionRange` = distance in metres for the
+ *  modules (undefined/null = no range falloff), drones and fighters always at 0 like pyfa. The projected
+ *  fit is computed with ITS skills (`skillProfile` absent = All V) and without its own nested fits. */
+export interface ProjectedFit {
+    fit: Fit
+    skillProfile?: SkillProfile
+    amount: number
+    projectionRange?: number | null
+    active: boolean
+}
+
 export interface ProjectedSource {
     id: string
     typeID: number
@@ -650,6 +711,9 @@ export interface ProjectedEffectReport {
     perSecond?: number
     /** Free-form summary the UI can render verbatim. */
     summary: string
+    /** Index in `projectedFits` of the source (null = a single `projected` source). One report per item
+     *  (drones: per active drone) and per copy (`amount` copies = `amount` equal reports). */
+    sourceFitIndex: number | null
 }
 
 /**

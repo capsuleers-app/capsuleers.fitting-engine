@@ -34,6 +34,7 @@ export function specTypes(spec) {
     // parity-ext scenarios (test/parity-ext): the beacon and the nested command/projected fits.
     add(spec.systemEffectTypeID)
     for (const x of [...(spec.commandFits ?? []), ...(spec.projectedFits ?? [])]) for (const t of specTypes(x.fit)) add(t)
+    for (const p of spec.projected ?? []) { add(p.typeID); add(p.chargeTypeID) }
     return out
 }
 

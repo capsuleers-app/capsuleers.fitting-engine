@@ -450,15 +450,15 @@ export const LEGACY_EFFECT_IDS: ReadonlyArray<LegacyEffectEntry> = [
     // Entosis Link (modifierEngine applyLegacyEntosisLink).
     { id: 6063, name: null, handler: 'modifierEngine::applyLegacyEntosisLink' },
     // Cap warfare projection (modifierEngine PROJECTION_CAP_WARFARE_DEFS).
-    { id: 6184, name: null, handler: 'modifierEngine::buildCapWarfareReport (REMOTE_CAP)' },
+    { id: 6184, name: null, handler: 'capWarfare::collectIncomingCapDrains (REMOTE_CAP) + buildCapWarfareReport' },
     { id: 6185, name: null, handler: 'modifierEngine::buildRemoteRepReport (HULL)' },
     { id: 6186, name: null, handler: 'modifierEngine::buildRemoteRepReport (SHIELD)' },
-    { id: 6187, name: null, handler: 'modifierEngine::buildCapWarfareReport (NEUT)' },
+    { id: 6187, name: null, handler: 'capWarfare::collectIncomingCapDrains (NEUT) + buildCapWarfareReport' },
     { id: 6188, name: null, handler: 'modifierEngine::buildRemoteRepReport (ARMOR)' },
-    { id: 6197, name: null, handler: 'modifierEngine::buildCapWarfareReport (NOS)' },
+    { id: 6197, name: null, handler: 'capWarfare::collectIncomingCapDrains (NOS) + derived/capacitor (local nos fill) + buildCapWarfareReport' },
     { id: 6201, name: null, handler: 'modifierEngine::applyLegacyDoomsdaySelfEffects (Reaper slash)' },
     { id: 6208, name: null, handler: 'modifierEngine::applyLegacyMjdSigBloom (Cruiser MJD)' },
-    { id: 6216, name: null, handler: 'modifierEngine::buildCapWarfareReport (Structure NEUT)' },
+    { id: 6216, name: null, handler: 'capWarfare::collectIncomingCapDrains (Structure NEUT) + buildCapWarfareReport' },
     // Projection EWAR (sensor damp / tracking disrupt / guidance disrupt /
     // target paint / web — PROJECTION_EWAR_DEFS).
     { id: 6422, name: null, handler: 'modifierEngine::PROJECTION_EWAR_DEFS (sensor damp)' },
@@ -482,7 +482,7 @@ export const LEGACY_EFFECT_IDS: ReadonlyArray<LegacyEffectEntry> = [
     // Web (6435) writes a maxVelocity affliction; neut (6434) emits a
     // ProjectedEffectReport. Scram (6436) and Tackle (6464) plug into
     // collectEffectStoppers — same MWD/MJD suppression as module scram.
-    { id: 6434, name: null, handler: 'modifierEngine::applyLegacyFighterProjection (Energy Neutralizer)' },
+    { id: 6434, name: null, handler: 'capWarfare::collectIncomingCapDrains + applyLegacyFighterProjection (Energy Neutralizer)' },
     { id: 6435, name: null, handler: 'modifierEngine::applyLegacyFighterProjection (Stasis Webifier)' },
     { id: 6436, name: null, handler: 'modifierEngine::collectEffectStoppers (Warp Disruption — stops MWD/MJD)' },
     { id: 6464, name: null, handler: 'modifierEngine::collectEffectStoppers (Tackle — stops MWD/MJD)' },
@@ -490,7 +490,7 @@ export const LEGACY_EFFECT_IDS: ReadonlyArray<LegacyEffectEntry> = [
     { id: 6470, name: null, handler: 'modifierEngine::buildEcmProjectionReport' },
     // Marauder Burst Projector AoE (PROJECTION_EWAR_DEFS).
     { id: 6476, name: null, handler: 'modifierEngine::PROJECTION_EWAR_DEFS (AoE web)' },
-    { id: 6477, name: null, handler: 'modifierEngine::buildCapWarfareReport (Burst Projector NEUT)' },
+    { id: 6477, name: null, handler: 'capWarfare::collectIncomingCapDrains (Burst Projector NEUT) + buildCapWarfareReport' },
     { id: 6478, name: null, handler: 'modifierEngine::PROJECTION_EWAR_DEFS (AoE paint)' },
     { id: 6479, name: null, handler: 'modifierEngine::PROJECTION_EWAR_DEFS (AoE track)' },
     { id: 6481, name: null, handler: 'modifierEngine::PROJECTION_EWAR_DEFS (AoE damp)' },
@@ -511,6 +511,14 @@ export const LEGACY_EFFECT_IDS: ReadonlyArray<LegacyEffectEntry> = [
     { id: 6684, name: null, handler: 'modifierEngine::PROJECTION_EWAR_DEFS (Standup damp)' },
     { id: 6685, name: null, handler: 'modifierEngine::buildEcmProjectionReport (Standup ECM)' },
     { id: 6686, name: null, handler: 'modifierEngine::PROJECTION_EWAR_DEFS (Standup track / guidance)' },
+    { id: 6687, name: null, handler: 'modifierEngine::collectIncomingReps (drone armor)' },
+    { id: 6688, name: null, handler: 'modifierEngine::collectIncomingReps (drone shield)' },
+    { id: 6689, name: null, handler: 'modifierEngine::collectIncomingReps (drone hull)' },
+    { id: 6690, name: null, handler: 'modifierEngine::PROJECTION_EWAR_DEFS (drone web)' },
+    { id: 6691, name: null, handler: 'capWarfare::collectIncomingCapDrains (drone neut)' },
+    { id: 6692, name: null, handler: 'modifierEngine::PROJECTION_EWAR_DEFS (drone paint)' },
+    { id: 6693, name: null, handler: 'modifierEngine::PROJECTION_EWAR_DEFS (drone damp)' },
+    { id: 6694, name: null, handler: 'modifierEngine::PROJECTION_EWAR_DEFS (drone track)' },
     { id: 6714, name: null, handler: 'modifierEngine::buildEcmProjectionReport (ECM Burst)' },
     // AB / MWD activation (modifierEngine applyLegacyPropMods).
     { id: 6730, name: null, handler: 'modifierEngine::applyLegacyPropMods (MWD)' },
@@ -636,14 +644,6 @@ export const OUT_OF_SCOPE_EFFECT_IDS: ReadonlyArray<LegacyEffectEntry> = [
     { id: 104,  name: null, handler: 'OUT-OF-SCOPE :: fofMissileLaunching (charge marker; launchers use 101)' },
     { id: 2971, name: null, handler: 'OUT-OF-SCOPE :: bombLaunching (bomb charge marker; launchers use 101)' },
     // ---- NPC entity-only effects (used by NPC ships/structures, not player-fittable). ----
-    { id: 6687, name: null, handler: 'OUT-OF-SCOPE :: npcEntityRemoteArmorRepairer' },
-    { id: 6688, name: null, handler: 'OUT-OF-SCOPE :: npcEntityRemoteShieldBooster' },
-    { id: 6689, name: null, handler: 'OUT-OF-SCOPE :: npcEntityRemoteHullRepairer' },
-    { id: 6690, name: null, handler: 'OUT-OF-SCOPE :: remoteWebifierEntity' },
-    { id: 6691, name: null, handler: 'OUT-OF-SCOPE :: entityEnergyNeutralizerFalloff' },
-    { id: 6692, name: null, handler: 'OUT-OF-SCOPE :: remoteTargetPaintEntity' },
-    { id: 6693, name: null, handler: 'OUT-OF-SCOPE :: remoteSensorDampEntity' },
-    { id: 6694, name: null, handler: 'OUT-OF-SCOPE :: npcEntityWeaponDisruptor' },
     { id: 6695, name: null, handler: 'OUT-OF-SCOPE :: entityECMFalloff' },
     // ---- Fighter ability projection markers still deferred ----
     // ECM (6437): fits the existing buildEcmProjectionReport shape but the
