@@ -7,7 +7,8 @@
  */
 import type { FitContext } from '../fitContext'
 import type { ItemState } from '../itemState'
-import type { Fit, FittingDataset, OutgoingRemoteReps, RemoteRepRates } from '../types'
+import type { Fit, FittingDataset, IncomingRemoteReps, OutgoingRemoteReps, RemoteRepRates } from '../types'
+import type { IncomingRep } from '../modifierEngine'
 
 const ATTR_SHIELD_BONUS = 68
 const ATTR_STRUCTURE_DAMAGE_AMOUNT = 83
@@ -121,7 +122,7 @@ export function moduleRemoteReps(m: ItemState, dataset: FittingDataset | undefin
 }
 
 /** pyfa Drone.cycleTime without ammo: the first non-zero of speed, duration, durationHighisGood. */
-function droneCycleMs(d: ItemState, dataset: FittingDataset | undefined): number {
+export function droneCycleMs(d: ItemState, dataset: FittingDataset | undefined): number {
     for (const a of [51, 73, 3115]) {
         const v = attrOr(d, dataset, a)
         if (v !== 0) return Math.max(v, 0)
@@ -178,4 +179,55 @@ export function remoteRepsTotals(ctx: FitContext, fit: Fit, spool: number): Outg
         }
     }
     return out
+}
+
+/** eos.config.settings['globalDefaultSpoolupPercentage'] of pyfa, the spool the 7166 handler (projected
+ *  Mutadaptive) fills fit._armorRr with. */
+const PYFA_GLOBAL_DEFAULT_SPOOL = 1.0
+
+/** pyfa Fit.__getAppliedRr: diminishing returns of the remote repairs received (the weight uses the cycle
+ *  truncated to whole seconds, the value the real cycle). */
+function appliedRr(list: ReadonlyArray<readonly [number, number]>): number {
+    let totalRaw = 0
+    for (const [amount, cycle] of list) totalRaw += amount / Math.trunc(cycle)
+    const RR_ADDITION = 7000
+    const RR_MULTIPLIER = 20
+    let applied = 0
+    for (const [amount, cycle] of list) {
+        const rrps = amount / Math.trunc(cycle)
+        const modifiedRrps = RR_ADDITION + rrps * RR_MULTIPLIER
+        const x = (rrps + modifiedRrps) / (totalRaw + modifiedRrps) - 1
+        const rrpsMult = 1 - x * x
+        applied += (rrpsMult * amount) / cycle
+    }
+    return applied
+}
+
+/** derived.incomingReps from the entries collected by the projection pass (pyfa _getAppliedShieldRr /
+ *  _getAppliedArmorRr / _getAppliedHullRr and the two armor values at spool 0 and 1). */
+export function incomingRemoteRepsTotals(entries: ReadonlyArray<IncomingRep>): IncomingRemoteReps {
+    const shield: Array<[number, number]> = []
+    const armor: Array<[number, number]> = []
+    const armorPre: Array<[number, number]> = []
+    const armorFull: Array<[number, number]> = []
+    const hull: Array<[number, number]> = []
+    for (const e of entries) {
+        if (e.layer === 'SHIELD') { shield.push([e.amount, e.cycleSec]); continue }
+        if (e.layer === 'HULL') { hull.push([e.amount, e.cycleSec]); continue }
+        if (!e.mutadapt) {
+            armor.push([e.amount, e.cycleSec])
+            armorPre.push([e.amount, e.cycleSec])
+            armorFull.push([e.amount, e.cycleSec])
+            continue
+        }
+        const at = (spool: number): [number, number] =>
+            [e.amount * (1 + spoolupScale(e.spoolMax, e.spoolStep, spool)), e.cycleSec]
+        armor.push(at(PYFA_GLOBAL_DEFAULT_SPOOL))
+        armorPre.push(at(0))
+        armorFull.push(at(1))
+    }
+    return {
+        shield: appliedRr(shield), armor: appliedRr(armor), hull: appliedRr(hull),
+        armorPreSpool: appliedRr(armorPre), armorFullSpool: appliedRr(armorFull),
+    }
 }

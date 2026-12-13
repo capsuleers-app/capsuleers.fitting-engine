@@ -312,13 +312,27 @@ function collectDrains(ctx: FitContext, dataset: FittingDataset): DrainCollectio
             }
         }
     }
+    // pyfa's Fit.iterDrains: projected neuts/nos/cap transmitters, last, staggered, int() cycle.
+    for (const d of ctx.incomingCapDrains) {
+        const cycleMs = Math.trunc(d.cycleMs)
+        drains.push({ cycleMs, capNeed: d.capNeed, clipSize: 0, reloadMs: 0, isInjector: false, disableStagger: false })
+        if (d.capNeed > 0) totalGrossDrain += d.capNeed / (d.cycleMs / 1000)
+    }
     return { drains, totalGrossDrain, hasInjector }
 }
 
+const EFFECT_ENERGY_NOSFERATU_LOCAL = 6197
+const ATTR_POWER_TRANSFER_AMOUNT_CAP = 90
+
 function drainEntryFromEffect(effect: SdeEffect, mod: ItemState): DrainEntry | null {
     if (effect.dischargeAttributeID === undefined) return null
-    const discharge = mod.getFinal(effect.dischargeAttributeID, 0)
-    if (discharge <= 0) return null
+    let discharge = mod.getFinal(effect.dischargeAttributeID, 0)
+    if (effect.id === EFFECT_ENERGY_NOSFERATU_LOCAL) {
+        // pyfa's Effect6197 in the 'module' context: force('capacitorNeed', -powerTransferAmount), the local
+        // nos fills the fit's own cap (pyfa assumes a target with more cap).
+        discharge = -mod.getFinal(ATTR_POWER_TRANSFER_AMOUNT_CAP, 0)
+    }
+    if (discharge === 0) return null
     const baseCycleMs = effect.durationAttributeID !== undefined
         ? mod.getFinal(effect.durationAttributeID, 0)
         : 1000  // fallback for no-duration discharge effects

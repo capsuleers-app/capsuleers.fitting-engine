@@ -32,6 +32,10 @@ byte-for-byte what it was before they existed):
     "commandFits":   [ {"fit": <fit-spec>, "active": true} ]
     "projectedFits": [ {"fit": <fit-spec>, "amount": 1,
                         "projectionRange": null, "active": true} ]
+    "projected":     [ {"typeID": .., "state": "ACTIVE", "chargeTypeID": ..?,
+                        "projectionRange": null} ]
+                                    single projected modules (pyfa's "Projected"
+                                    list), added as the GUI adds them
   Module states: "OVERLOAD" (the engine's name) is "OVERHEATED" here.
   Nested fit-specs are built like a top-level one, but their own
   commandFits/projectedFits are NOT followed (pyfa skips command fits while it
@@ -240,15 +244,46 @@ def build_fit(spec):
         else:
             # gui/fitCommands/calc/module/projectedAdd.py: Module(item) with
             # fallback state ACTIVE, clamped by canHaveState(projectedOnto=fit),
-            # appended to fit.projectedModules.
+            # appended to fit.projectedModules. toModule takes the fallback only
+            # when isValidState: system-slot beacons stay ONLINE (as in the GUI).
             beacon = Module(_item(tid))
-            beacon.state = FittingModuleState.ACTIVE
+            if beacon.isValidState(FittingModuleState.ACTIVE):
+                beacon.state = FittingModuleState.ACTIVE
             can = beacon.canHaveState(beacon.state, projectedOnto=fit)
             if can is not True:
                 beacon.state = can
             fit.projectedModules.append(beacon)
             if beacon not in fit.projectedModules:
                 raise ValueError("system effect %s not projectable" % tid)
+
+    for pm in spec.get("projected") or []:
+        tid = pm["typeID"]
+        if not _known(tid):
+            _miss(tid, "projected")
+            continue
+        # gui/fitCommands/calc/module/projectedAdd.py: Module(item) in the
+        # requested state, clamped by canHaveState(projectedOnto=fit), with its
+        # charge if valid, appended to fit.projectedModules (HandledProjectedModList
+        # drops a type that is not projectable).
+        pmod = Module(_item(tid))
+        st = _STATE.get(pm.get("state", "ACTIVE"), 1)
+        st = min(st, int(pmod.getMaxState()))
+        pmod.state = FittingModuleState(st)
+        can = pmod.canHaveState(pmod.state, projectedOnto=fit)
+        if can is not True:
+            pmod.state = can
+        if pm.get("chargeTypeID"):
+            if not _known(pm["chargeTypeID"]):
+                _miss(pm["chargeTypeID"], "projected-charge")
+            else:
+                ch = _item(pm["chargeTypeID"])
+                if pmod.isValidCharge(ch):
+                    pmod.charge = ch
+        if pm.get("projectionRange") is not None:
+            pmod.projectionRange = float(pm["projectionRange"])
+        fit.projectedModules.append(pmod)
+        if pmod not in fit.projectedModules:
+            raise ValueError("projected module %s not projectable" % tid)
 
     if "factorReload" in spec:
         fit.factorReload = bool(spec["factorReload"])
@@ -453,6 +488,82 @@ def remote_reps_stats(fit, spec):
     return {"remoteReps": out}
 
 
+# ---------------------------------------------------------------------------
+# Mining yield (SITE-230 PR-2), eos: Fit.calculatemining (minerYield/Drain,
+# droneYield/Drain; m3/s) and, summed per type, Module.getMiningYPS/DPS of the
+# modules that mine.
+def mining_stats(fit):
+    out = {"minerYield": _num(fit.minerYield), "minerDrain": _num(fit.minerDrain),
+           "droneYield": _num(fit.droneYield), "droneDrain": _num(fit.droneDrain),
+           "totalYield": _num(fit.totalYield), "totalDrain": _num(fit.totalDrain)}
+    yld, drn = {}, {}
+    for m in fit.modules:
+        if m.isEmpty:
+            continue
+        y, d = _num(m.getMiningYPS()) or 0.0, _num(m.getMiningDPS()) or 0.0
+        if y or d:
+            k = str(m.item.ID)
+            yld[k] = yld.get(k, 0.0) + y
+            drn[k] = drn.get(k, 0.0) + d
+    if yld:
+        out["moduleYieldByType"] = yld
+        out["moduleDrainByType"] = drn
+    return {"mining": out}
+
+
+# Bombing (SITE-230 PR-2): GUI code that cannot be imported
+# (gui/builtinStatsViews/bombingViewFull.py, refreshPanel), formula COPIED: the
+# number of bombs to kill the fit per damage type and Covert Ops level 0..5,
+# without the GUI's ceil(x*10)/10. Parity of the inputs only.
+_RED_GIANTS = tuple("Class %d Red Giant Effects" % i for i in range(1, 7))
+
+
+def incoming_reps_stats(fit):
+    # Remote repairs RECEIVED from projected sources (projected modules and
+    # projected fits), after pyfa's diminishing returns: Fit._getApplied*Rr,
+    # the values fit.tank adds to the fit's own repairs. HP/s; every fit emits
+    # them (0 without projections). A sub-second cycle makes pyfa divide by
+    # int(cycleTime) == 0: null, like the other ZeroDivisionErrors.
+    out = {}
+    for key, getter in (("shield", fit._getAppliedShieldRr), ("armor", fit._getAppliedArmorRr),
+                        ("hull", fit._getAppliedHullRr), ("armorPreSpool", fit._getAppliedArmorPreSpoolRr),
+                        ("armorFullSpool", fit._getAppliedArmorFullSpoolRr)):
+        try:
+            out[key] = _num(getter())
+        except ZeroDivisionError:
+            out[key] = None
+    return {"incomingReps": out}
+
+
+def bombing_stats(fit):
+    from eos.const import FittingModuleState
+    env = 1.0
+    for effect in fit.projectedModules:
+        if effect.state == FittingModuleState.ONLINE and effect.fullName in _RED_GIANTS:
+            env = env * effect.item.attributes['smartbombDamageMultiplier'].value
+    S = fit.ship.getModifiedItemAttr
+    sig = S('signatureRadius')
+    hull, armor, shield = S('hp'), S('armorHP'), S('shieldCapacity')
+    out = {}
+    for name, dmg, bomb_id in (("em", "Em", 27920), ("thermal", "Thermal", 27916),
+                               ("kinetic", "Kinetic", 27912), ("explosive", "Explosive", 27918)):
+        bomb = _item(bomb_id)
+        base = (bomb.attributes['emDamage'].value + bomb.attributes['thermalDamage'].value +
+                bomb.attributes['kineticDamage'].value + bomb.attributes['explosiveDamage'].value)
+        bsig = bomb.attributes['signatureRadius'].value
+        col = {}
+        for lvl in range(6):
+            try:  # a zero resonance or sig makes the GUI raise: no value (the engine emits null)
+                ehp = (hull / S(dmg[0].lower() + dmg[1:] + 'DamageResonance') +
+                       armor / S('armor' + dmg + 'DamageResonance') +
+                       shield / S('shield' + dmg + 'DamageResonance'))
+                col[str(lvl)] = _num(ehp / (base * (1 + 0.05 * lvl) * env * (min(bsig, sig) / bsig)))
+            except ZeroDivisionError:
+                col[str(lvl)] = None
+        out[name] = col
+    return {"bombing": out}
+
+
 def main():
     global _CHAR
     _CHAR = Character.getAll5()
@@ -505,6 +616,9 @@ def compute_spec(spec):
         linked = link_fits(fit, spec, dropped)
         rec["stats"] = stats(fit)
         rec["stats"].update(remote_reps_stats(fit, spec))
+        rec["stats"].update(mining_stats(fit))
+        rec["stats"].update(bombing_stats(fit))
+        rec["stats"].update(incoming_reps_stats(fit))
         rec["ok"] = True
         if dropped:
             rec["dropped"] = dropped
