@@ -66,7 +66,70 @@ export function oursToSchema(c) {
             sensorStrength: tgt.sensorStrength, maxLockedTargets: tgt.maxLockedTargets,
             droneControlRange: (d.drones?.controlRange ?? 0) / 1000 || null,
         },
+        remoteReps: remoteRepsToSchema(c),
+        mining: miningToSchema(c),
+        bombing: bombingToSchema(c),
+        incomingReps: incomingRepsToSchema(c),
     }
+}
+
+/** Remote repairs received from projected sources after pyfa's diminishing returns (Fit._getApplied*Rr),
+ *  derived.incomingReps; a non-finite value is null. */
+function incomingRepsToSchema(c) {
+    const out = {}
+    for (const k of ['shield', 'armor', 'hull', 'armorPreSpool', 'armorFullSpool']) {
+        const v = c.derived.incomingReps[k]
+        out[k] = Number.isFinite(v) ? v : null
+    }
+    return out
+}
+
+/** Outgoing remote reps (pyfa Fit.getRemoteReps at the scenario's spool, 0 and 1) and, summed per type,
+ *  the per-item values (modules[id].remoteReps, drones[id].remoteReps). */
+function remoteRepsToSchema(c) {
+    const rr = c.derived.remoteReps
+    const out = {
+        shield: rr.shield, armor: rr.armor, hull: rr.hull, capacitor: rr.capacitor,
+        armorPreSpool: rr.armorPreSpool, armorFullSpool: rr.armorFullSpool,
+    }
+    const add = (acc, typeID, r) => {
+        const e = acc[typeID] ??= { shield: 0, armor: 0, hull: 0, capacitor: 0 }
+        for (const k of ['shield', 'armor', 'hull', 'capacitor']) e[k] += r[k]
+    }
+    const byModule = {}, byDrone = {}
+    for (const m of c.modules.values()) if (m.remoteReps) add(byModule, m.typeID, m.remoteReps)
+    for (const d of c.drones.values()) if (d.remoteReps) add(byDrone, d.typeID, d.remoteReps)
+    if (Object.keys(byModule).length) out.moduleByType = byModule
+    if (Object.keys(byDrone).length) out.droneByType = byDrone
+    return out
+}
+
+/** pyfa Fit.calculatemining (m³/s) and, summed per type, modules[id].miningYield/Drain of the modules
+ *  that mine. */
+function miningToSchema(c) {
+    const out = { ...c.derived.mining }
+    const yld = {}, drn = {}
+    for (const m of c.modules.values()) {
+        if (m.miningYield === 0 && m.miningDrain === 0) continue
+        yld[m.typeID] = (yld[m.typeID] ?? 0) + m.miningYield
+        drn[m.typeID] = (drn[m.typeID] ?? 0) + m.miningDrain
+    }
+    if (Object.keys(yld).length) {
+        out.moduleYieldByType = yld
+        out.moduleDrainByType = drn
+    }
+    return out
+}
+
+/** Bombs to kill the fit per damage type and Covert Ops level (pyfa's Bombing view, without its ceil to
+ *  0.1); keys "0".."5" because arrays are not flattened. A non-finite value is null, like the oracle's
+ *  ZeroDivisionError. */
+function bombingToSchema(c) {
+    const out = {}
+    for (const [k, col] of Object.entries(c.derived.bombing)) {
+        out[k] = Object.fromEntries(col.map((v, i) => [String(i), Number.isFinite(v) ? v : null]))
+    }
+    return out
 }
 
 function perItemDps(c) {

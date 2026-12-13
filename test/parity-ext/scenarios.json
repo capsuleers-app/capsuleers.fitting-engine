@@ -1032,7 +1032,6 @@
     "state": "ACTIVE"
    }
   ],
-  "pending": "PR-3b commandFits",
   "commandFits": [
    {
     "fit": {
@@ -1177,7 +1176,6 @@
     "state": "OFFLINE"
    }
   ],
-  "pending": "PR-3a commandLinks",
   "commandLinks": [
    {
     "linkType": "shield_all",
@@ -1230,7 +1228,6 @@
     "state": "ACTIVE"
    }
   ],
-  "pending": "PR-4 projectedFits",
   "projectedFits": [
    {
     "fit": {
@@ -1419,6 +1416,2233 @@
     "typeID": 2456,
     "count": 5,
     "active": 0
+   }
+  ]
+ },
+ {
+  "id": "rr-guardian-armor-cap",
+  "note": "Guardian, outgoing armor + cap: Large RAR II active and overheated, Large Ancillary RAR with and without Nanite Repair Paste, Large Remote Cap Transmitter II, 3 of 5 Light Armor Maintenance Bot II active",
+  "shipTypeID": 11987,
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 26914,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "h1",
+    "slotType": "HI",
+    "position": 1,
+    "typeID": 26914,
+    "state": "OVERLOAD"
+   },
+   {
+    "id": "h2",
+    "slotType": "HI",
+    "position": 2,
+    "typeID": 41478,
+    "state": "ACTIVE",
+    "chargeTypeID": 28668
+   },
+   {
+    "id": "h3",
+    "slotType": "HI",
+    "position": 3,
+    "typeID": 41478,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "h4",
+    "slotType": "HI",
+    "position": 4,
+    "typeID": 12102,
+    "state": "ACTIVE"
+   }
+  ],
+  "drones": [
+   {
+    "typeID": 28201,
+    "count": 5,
+    "active": 3
+   }
+  ]
+ },
+ {
+  "id": "rr-basilisk-shield-hull",
+  "note": "Basilisk, outgoing shield + hull: 2 Large RSB II, Large Ancillary RSB with Cap Booster 400, Large Remote Hull Repairer II, Large Remote Cap Transmitter II online (inactive)",
+  "shipTypeID": 11985,
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 3608,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "h1",
+    "slotType": "HI",
+    "position": 1,
+    "typeID": 3608,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "h2",
+    "slotType": "HI",
+    "position": 2,
+    "typeID": 41482,
+    "state": "ACTIVE",
+    "chargeTypeID": 11287
+   },
+   {
+    "id": "h3",
+    "slotType": "HI",
+    "position": 3,
+    "typeID": 3986,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "h4",
+    "slotType": "HI",
+    "position": 4,
+    "typeID": 12102,
+    "state": "ONLINE"
+   }
+  ]
+ },
+ {
+  "id": "rr-zarmazd-mutadaptive-full",
+  "note": "Zarmazd, Heavy Mutadaptive Remote Armor Repairer II at the default spool (1) + Large RAR II",
+  "shipTypeID": 49713,
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 49773,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "h1",
+    "slotType": "HI",
+    "position": 1,
+    "typeID": 26914,
+    "state": "ACTIVE"
+   }
+  ]
+ },
+ {
+  "id": "rr-zarmazd-mutadaptive-spool37",
+  "note": "Zarmazd, Heavy Mutadaptive Remote Armor Repairer II at spoolPercent 0.37 (stepped spool: ceil(1.5*0.37/0.1)=6 cycles) + Large RAR II",
+  "shipTypeID": 49713,
+  "spoolPercent": 0.37,
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 49773,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "h1",
+    "slotType": "HI",
+    "position": 1,
+    "typeID": 26914,
+    "state": "ACTIVE"
+   }
+  ]
+ },
+ {
+  "id": "rr-vexor-logi-drones",
+  "note": "Vexor, repair drones only: Medium Hull Maintenance Bot II 2 of 3 active, Heavy Armor Maintenance Bot II 1 of 2, Light Shield Maintenance Bot II 0 of 2",
+  "shipTypeID": 626,
+  "modules": [],
+  "drones": [
+   {
+    "typeID": 33710,
+    "count": 3,
+    "active": 2
+   },
+   {
+    "typeID": 28197,
+    "count": 2,
+    "active": 1
+   },
+   {
+    "typeID": 28203,
+    "count": 2,
+    "active": 0
+   }
+  ]
+ },
+ {
+  "id": "rr-osprey-hull-bonus-not-on-drones",
+  "note": "Osprey: the hull's remote shield booster amount bonus (pyfa fit.modules only) boosts the Medium RSB II, not the Light Shield Maintenance Bot II that requires the same skill",
+  "shipTypeID": 620,
+  "modules": [
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 3598,
+    "state": "ACTIVE"
+   }
+  ],
+  "drones": [
+   {
+    "typeID": 28203,
+    "count": 2,
+    "active": 2
+   }
+  ]
+ },
+ {
+  "id": "mine-retriever-strip-crystal",
+  "note": "Retriever, ore: 2 Modulated Strip Miner II with Simple Asteroid Mining Crystal Type A II (one overheated), 2 Mining Laser Upgrade II, Mining Drone II 3 of 5 active (drone yield counts all 5)",
+  "shipTypeID": 17478,
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 17912,
+    "state": "ACTIVE",
+    "chargeTypeID": 60281
+   },
+   {
+    "id": "h1",
+    "slotType": "HI",
+    "position": 1,
+    "typeID": 17912,
+    "state": "OVERLOAD",
+    "chargeTypeID": 60281
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 28576,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l1",
+    "slotType": "LO",
+    "position": 1,
+    "typeID": 28576,
+    "state": "ACTIVE"
+   }
+  ],
+  "drones": [
+   {
+    "typeID": 10250,
+    "count": 5,
+    "active": 3
+   }
+  ]
+ },
+ {
+  "id": "mine-procurer-ice",
+  "note": "Procurer, ice: Ice Harvester II, Ice Harvester Upgrade II, 2 Ice Harvesting Drone II",
+  "shipTypeID": 17480,
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 22229,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 28578,
+    "state": "ACTIVE"
+   }
+  ],
+  "drones": [
+   {
+    "typeID": 43700,
+    "count": 2,
+    "active": 2
+   }
+  ]
+ },
+ {
+  "id": "mine-venture-gas",
+  "note": "Venture, gas: 2 Gas Cloud Scoop II (one online, inactive), Mining Drone I 2 of 2",
+  "shipTypeID": 32880,
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 25812,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "h1",
+    "slotType": "HI",
+    "position": 1,
+    "typeID": 25812,
+    "state": "ONLINE"
+   }
+  ],
+  "drones": [
+   {
+    "typeID": 10246,
+    "count": 2,
+    "active": 2
+   }
+  ]
+ },
+ {
+  "id": "mine-velator-miner-crit",
+  "note": "Velator, Miner II (waste and crit) + Mining Drone I (rookie hull drone-mining bonus), idle second drone stack",
+  "shipTypeID": 606,
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 482,
+    "state": "ACTIVE"
+   }
+  ],
+  "drones": [
+   {
+    "typeID": 10246,
+    "count": 1,
+    "active": 1
+   },
+   {
+    "typeID": 10250,
+    "count": 1,
+    "active": 0
+   }
+  ]
+ },
+ {
+  "id": "mine-porpoise-drones",
+  "note": "Porpoise: industrial command ship drone ore-yield bonus on Mining Drone II (4 of 5 active)",
+  "shipTypeID": 42244,
+  "modules": [],
+  "drones": [
+   {
+    "typeID": 10250,
+    "count": 5,
+    "active": 4
+   }
+  ]
+ },
+ {
+  "id": "mine-rorqual-drones-core",
+  "note": "Rorqual: capital industrial drone ore-yield bonus + active Large Industrial Core I on Mining Drone II",
+  "shipTypeID": 28352,
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 58945,
+    "state": "ACTIVE"
+   }
+  ],
+  "drones": [
+   {
+    "typeID": 10250,
+    "count": 5,
+    "active": 5
+   }
+  ]
+ },
+ {
+  "id": "mine-retriever-citizen-miner",
+  "note": "Citizen Miner requires Mining at level 0: absent from CCP requiredskillsfortypes, so pyfa gives it no skill or hull bonus",
+  "shipTypeID": 17478,
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 48780,
+    "state": "ACTIVE"
+   }
+  ],
+  "drones": []
+ },
+ {
+  "id": "cmd-link-all-stiletto",
+  "note": "Stiletto (MWD, scram, web) with the generic 'all' link at strength 0, no mindlink",
+  "shipTypeID": 11198,
+  "modules": [
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 440,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "m1",
+    "slotType": "MED",
+    "position": 1,
+    "typeID": 448,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "m2",
+    "slotType": "MED",
+    "position": 2,
+    "typeID": 527,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 2048,
+    "state": "ACTIVE"
+   }
+  ],
+  "commandLinks": [
+   {
+    "linkType": "all",
+    "strength": 0,
+    "mindlink": false,
+    "active": true
+   }
+  ]
+ },
+ {
+  "id": "cmd-link-mining-covetor",
+  "note": "Covetor (2 Strip Miner I, 2 MLU II) with All Mining Links at strength 5 + mindlink",
+  "shipTypeID": 17476,
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 17482,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "h1",
+    "slotType": "HI",
+    "position": 1,
+    "typeID": 17482,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 28576,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l1",
+    "slotType": "LO",
+    "position": 1,
+    "typeID": 28576,
+    "state": "ACTIVE"
+   }
+  ],
+  "commandLinks": [
+   {
+    "linkType": "mining_all",
+    "strength": 5,
+    "mindlink": true,
+    "active": true
+   }
+  ]
+ },
+ {
+  "id": "cmd-link-overlap-claymore",
+  "note": "Claymore with a local Shield Harmonizing burst + weaker/stronger shield links, an inactive armor link and Evasive Maneuvers",
+  "shipTypeID": 22468,
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 43555,
+    "state": "ACTIVE",
+    "chargeTypeID": 42695
+   },
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 10850,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "m1",
+    "slotType": "MED",
+    "position": 1,
+    "typeID": 3841,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "m2",
+    "slotType": "MED",
+    "position": 2,
+    "typeID": 2281,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 2048,
+    "state": "ACTIVE"
+   }
+  ],
+  "commandLinks": [
+   {
+    "linkType": "shield_harmonizing",
+    "strength": 2,
+    "mindlink": false,
+    "active": true
+   },
+   {
+    "linkType": "armor_all",
+    "strength": 5,
+    "mindlink": true,
+    "active": false
+   },
+   {
+    "linkType": "shield_all",
+    "strength": 5,
+    "mindlink": true,
+    "active": true
+   },
+   {
+    "linkType": "skirmish_evasive",
+    "strength": 3,
+    "mindlink": false,
+    "active": true
+   }
+  ]
+ },
+ {
+  "id": "cmd-fit-three-boosters-rifter",
+  "note": "Rifter boosted by two Claymores (the second with a Shield Command Mindlink: its harmonizing wins) and an inactive Damnation",
+  "shipTypeID": 587,
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 2889,
+    "state": "ACTIVE",
+    "chargeTypeID": 21898
+   },
+   {
+    "id": "h1",
+    "slotType": "HI",
+    "position": 1,
+    "typeID": 2889,
+    "state": "ACTIVE",
+    "chargeTypeID": 21898
+   },
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 438,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 2048,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l1",
+    "slotType": "LO",
+    "position": 1,
+    "typeID": 1183,
+    "state": "ACTIVE"
+   }
+  ],
+  "commandFits": [
+   {
+    "fit": {
+     "shipTypeID": 22468,
+     "modules": [
+      {
+       "id": "h0",
+       "slotType": "HI",
+       "position": 0,
+       "typeID": 43556,
+       "state": "ACTIVE",
+       "chargeTypeID": 42840
+      },
+      {
+       "id": "h1",
+       "slotType": "HI",
+       "position": 1,
+       "typeID": 43555,
+       "state": "ACTIVE",
+       "chargeTypeID": 42695
+      }
+     ]
+    },
+    "active": true
+   },
+   {
+    "fit": {
+     "shipTypeID": 22468,
+     "modules": [
+      {
+       "id": "h0",
+       "slotType": "HI",
+       "position": 0,
+       "typeID": 43555,
+       "state": "ACTIVE",
+       "chargeTypeID": 42695
+      },
+      {
+       "id": "h1",
+       "slotType": "HI",
+       "position": 1,
+       "typeID": 43556,
+       "state": "ACTIVE",
+       "chargeTypeID": 42838
+      }
+     ],
+     "implants": [
+      {
+       "typeID": 21888
+      }
+     ]
+    },
+    "active": true
+   },
+   {
+    "fit": {
+     "shipTypeID": 22474,
+     "modules": [
+      {
+       "id": "h0",
+       "slotType": "HI",
+       "position": 0,
+       "typeID": 43552,
+       "state": "ACTIVE",
+       "chargeTypeID": 42832
+      },
+      {
+       "id": "h1",
+       "slotType": "HI",
+       "position": 1,
+       "typeID": 43552,
+       "state": "ACTIVE",
+       "chargeTypeID": 42833
+      }
+     ]
+    },
+    "active": false
+   }
+  ]
+ },
+ {
+  "id": "cmd-fit-and-links-drake",
+  "note": "Drake with a Claymore booster plus a weaker shield link and Sensor Optimization links",
+  "shipTypeID": 24698,
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 2410,
+    "state": "ACTIVE",
+    "chargeTypeID": 209
+   },
+   {
+    "id": "h1",
+    "slotType": "HI",
+    "position": 1,
+    "typeID": 2410,
+    "state": "ACTIVE",
+    "chargeTypeID": 209
+   },
+   {
+    "id": "h2",
+    "slotType": "HI",
+    "position": 2,
+    "typeID": 2410,
+    "state": "ACTIVE",
+    "chargeTypeID": 209
+   },
+   {
+    "id": "h3",
+    "slotType": "HI",
+    "position": 3,
+    "typeID": 2410,
+    "state": "ACTIVE",
+    "chargeTypeID": 209
+   },
+   {
+    "id": "h4",
+    "slotType": "HI",
+    "position": 4,
+    "typeID": 2410,
+    "state": "ACTIVE",
+    "chargeTypeID": 209
+   },
+   {
+    "id": "h5",
+    "slotType": "HI",
+    "position": 5,
+    "typeID": 2410,
+    "state": "ACTIVE",
+    "chargeTypeID": 209
+   },
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 12058,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "m1",
+    "slotType": "MED",
+    "position": 1,
+    "typeID": 3841,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "m2",
+    "slotType": "MED",
+    "position": 2,
+    "typeID": 3841,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "m3",
+    "slotType": "MED",
+    "position": 3,
+    "typeID": 2281,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "m4",
+    "slotType": "MED",
+    "position": 4,
+    "typeID": 2301,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 22291,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l1",
+    "slotType": "LO",
+    "position": 1,
+    "typeID": 22291,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l2",
+    "slotType": "LO",
+    "position": 2,
+    "typeID": 2048,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l3",
+    "slotType": "LO",
+    "position": 3,
+    "typeID": 2048,
+    "state": "OFFLINE"
+   }
+  ],
+  "commandFits": [
+   {
+    "fit": {
+     "shipTypeID": 22468,
+     "modules": [
+      {
+       "id": "h0",
+       "slotType": "HI",
+       "position": 0,
+       "typeID": 43555,
+       "state": "ACTIVE",
+       "chargeTypeID": 42695
+      },
+      {
+       "id": "h1",
+       "slotType": "HI",
+       "position": 1,
+       "typeID": 43555,
+       "state": "ACTIVE",
+       "chargeTypeID": 42694
+      }
+     ]
+    },
+    "active": true
+   }
+  ],
+  "commandLinks": [
+   {
+    "linkType": "shield_harmonizing",
+    "strength": 0,
+    "mindlink": false,
+    "active": true
+   },
+   {
+    "linkType": "info_sensor",
+    "strength": 5,
+    "mindlink": true,
+    "active": true
+   }
+  ]
+ },
+ {
+  "id": "prj-fit-rr-in-rifter",
+  "note": "Rifter receiving remote reps: a Guardian x2 (2 Large RAR II, plates and DCU that must not leak) in range, a Basilisk (Large RSB II) at 60 km in falloff",
+  "shipTypeID": 587,
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 2889,
+    "state": "ACTIVE",
+    "chargeTypeID": 21898
+   },
+   {
+    "id": "h1",
+    "slotType": "HI",
+    "position": 1,
+    "typeID": 2889,
+    "state": "ACTIVE",
+    "chargeTypeID": 21898
+   },
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 438,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 2048,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l1",
+    "slotType": "LO",
+    "position": 1,
+    "typeID": 1183,
+    "state": "ACTIVE"
+   }
+  ],
+  "projectedFits": [
+   {
+    "fit": {
+     "shipTypeID": 11987,
+     "modules": [
+      {
+       "id": "h0",
+       "slotType": "HI",
+       "position": 0,
+       "typeID": 26914,
+       "state": "ACTIVE"
+      },
+      {
+       "id": "h1",
+       "slotType": "HI",
+       "position": 1,
+       "typeID": 26914,
+       "state": "ACTIVE"
+      },
+      {
+       "id": "l0",
+       "slotType": "LO",
+       "position": 0,
+       "typeID": 20353,
+       "state": "ACTIVE"
+      },
+      {
+       "id": "l1",
+       "slotType": "LO",
+       "position": 1,
+       "typeID": 2048,
+       "state": "ACTIVE"
+      }
+     ]
+    },
+    "amount": 2,
+    "projectionRange": null,
+    "active": true
+   },
+   {
+    "fit": {
+     "shipTypeID": 11985,
+     "modules": [
+      {
+       "id": "h0",
+       "slotType": "HI",
+       "position": 0,
+       "typeID": 3608,
+       "state": "ACTIVE"
+      },
+      {
+       "id": "m0",
+       "slotType": "MED",
+       "position": 0,
+       "typeID": 3841,
+       "state": "ACTIVE"
+      }
+     ]
+    },
+    "amount": 1,
+    "projectionRange": 60000,
+    "active": true
+   }
+  ]
+ },
+ {
+  "id": "prj-fit-ewar-stiletto",
+  "note": "Stiletto (MWD) damped by an overheated scripted damp, painted by a Bellicose at 20 km; an inactive web fit changes nothing",
+  "shipTypeID": 11198,
+  "modules": [
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 440,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "m1",
+    "slotType": "MED",
+    "position": 1,
+    "typeID": 448,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 2048,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 2404,
+    "state": "ACTIVE",
+    "chargeTypeID": 210
+   }
+  ],
+  "projectedFits": [
+   {
+    "fit": {
+     "shipTypeID": 633,
+     "modules": [
+      {
+       "id": "m0",
+       "slotType": "MED",
+       "position": 0,
+       "typeID": 1969,
+       "state": "OVERLOAD",
+       "chargeTypeID": 29013
+      },
+      {
+       "id": "m1",
+       "slotType": "MED",
+       "position": 1,
+       "typeID": 1969,
+       "state": "ACTIVE",
+       "chargeTypeID": 29015
+      },
+      {
+       "id": "l0",
+       "slotType": "LO",
+       "position": 0,
+       "typeID": 2048,
+       "state": "ACTIVE"
+      }
+     ]
+    },
+    "amount": 1,
+    "projectionRange": null,
+    "active": true
+   },
+   {
+    "fit": {
+     "shipTypeID": 630,
+     "modules": [
+      {
+       "id": "m0",
+       "slotType": "MED",
+       "position": 0,
+       "typeID": 19806,
+       "state": "ACTIVE"
+      },
+      {
+       "id": "m1",
+       "slotType": "MED",
+       "position": 1,
+       "typeID": 19806,
+       "state": "ACTIVE"
+      }
+     ]
+    },
+    "amount": 1,
+    "projectionRange": 20000,
+    "active": true
+   },
+   {
+    "fit": {
+     "shipTypeID": 626,
+     "modules": [
+      {
+       "id": "m0",
+       "slotType": "MED",
+       "position": 0,
+       "typeID": 527,
+       "state": "ACTIVE"
+      }
+     ]
+    },
+    "amount": 3,
+    "projectionRange": null,
+    "active": false
+   }
+  ]
+ },
+ {
+  "id": "prj-cmd-combined-rifter",
+  "note": "Rifter boosted (Claymore: Evasive Maneuvers; Sensor Optimization link) and projected (Oneiros x2 Remote Sensor Booster II + scan res script; a painter)",
+  "shipTypeID": 587,
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 2889,
+    "state": "ACTIVE",
+    "chargeTypeID": 21898
+   },
+   {
+    "id": "h1",
+    "slotType": "HI",
+    "position": 1,
+    "typeID": 2889,
+    "state": "ACTIVE",
+    "chargeTypeID": 21898
+   },
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 438,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 2048,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l1",
+    "slotType": "LO",
+    "position": 1,
+    "typeID": 1183,
+    "state": "ACTIVE"
+   }
+  ],
+  "commandFits": [
+   {
+    "fit": {
+     "shipTypeID": 22468,
+     "modules": [
+      {
+       "id": "h0",
+       "slotType": "HI",
+       "position": 0,
+       "typeID": 43556,
+       "state": "ACTIVE",
+       "chargeTypeID": 42838
+      }
+     ]
+    },
+    "active": true
+   }
+  ],
+  "commandLinks": [
+   {
+    "linkType": "info_sensor",
+    "strength": 3,
+    "mindlink": false,
+    "active": true
+   }
+  ],
+  "projectedFits": [
+   {
+    "fit": {
+     "shipTypeID": 11989,
+     "modules": [
+      {
+       "id": "m0",
+       "slotType": "MED",
+       "position": 0,
+       "typeID": 1964,
+       "state": "ACTIVE",
+       "chargeTypeID": 29011
+      }
+     ]
+    },
+    "amount": 2,
+    "projectionRange": null,
+    "active": true
+   },
+   {
+    "fit": {
+     "shipTypeID": 630,
+     "modules": [
+      {
+       "id": "m0",
+       "slotType": "MED",
+       "position": 0,
+       "typeID": 19806,
+       "state": "ACTIVE"
+      }
+     ]
+    },
+    "amount": 1,
+    "projectionRange": 5000,
+    "active": true
+   }
+  ]
+ },
+ {
+  "id": "prj-fit-scram-mwd-stiletto",
+  "note": "Stiletto with its MWD on, scrammed by a projected Rifter at 5 km",
+  "shipTypeID": 11198,
+  "modules": [
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 440,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "m1",
+    "slotType": "MED",
+    "position": 1,
+    "typeID": 448,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 2048,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 2404,
+    "state": "ACTIVE",
+    "chargeTypeID": 210
+   }
+  ],
+  "projectedFits": [
+   {
+    "fit": {
+     "shipTypeID": 587,
+     "modules": [
+      {
+       "id": "m0",
+       "slotType": "MED",
+       "position": 0,
+       "typeID": 448,
+       "state": "ACTIVE"
+      }
+     ]
+    },
+    "amount": 1,
+    "projectionRange": 5000,
+    "active": true
+   }
+  ]
+ },
+ {
+  "id": "prj-fit-web-drones-rifter",
+  "note": "Rifter webbed by a Vexor's web module and 2 Berserker SW-900 web drones",
+  "shipTypeID": 587,
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 2889,
+    "state": "ACTIVE",
+    "chargeTypeID": 21898
+   },
+   {
+    "id": "h1",
+    "slotType": "HI",
+    "position": 1,
+    "typeID": 2889,
+    "state": "ACTIVE",
+    "chargeTypeID": 21898
+   },
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 438,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 2048,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l1",
+    "slotType": "LO",
+    "position": 1,
+    "typeID": 1183,
+    "state": "ACTIVE"
+   }
+  ],
+  "projectedFits": [
+   {
+    "fit": {
+     "shipTypeID": 626,
+     "modules": [
+      {
+       "id": "m0",
+       "slotType": "MED",
+       "position": 0,
+       "typeID": 527,
+       "state": "ACTIVE"
+      }
+     ],
+     "drones": [
+      {
+       "typeID": 23536,
+       "count": 2,
+       "active": 2
+      }
+     ]
+    },
+    "amount": 1,
+    "projectionRange": null,
+    "active": true
+   }
+  ]
+ },
+ {
+  "id": "prj-fit-rr-mix-drake",
+  "note": "Drake receiving every remote-rep kind: Exequror overheated Ancillary RAR with Nanite Repair Paste and Remote Hull Rep, Zarmazd Mutadaptive (spool) at 10 km, Vexor 5 Light Armor Maintenance Bots + 2 shield bots, Basilisk ancillary RSB",
+  "shipTypeID": 24698,
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 2410,
+    "state": "ACTIVE",
+    "chargeTypeID": 209
+   },
+   {
+    "id": "h1",
+    "slotType": "HI",
+    "position": 1,
+    "typeID": 2410,
+    "state": "ACTIVE",
+    "chargeTypeID": 209
+   },
+   {
+    "id": "h2",
+    "slotType": "HI",
+    "position": 2,
+    "typeID": 2410,
+    "state": "ACTIVE",
+    "chargeTypeID": 209
+   },
+   {
+    "id": "h3",
+    "slotType": "HI",
+    "position": 3,
+    "typeID": 2410,
+    "state": "ACTIVE",
+    "chargeTypeID": 209
+   },
+   {
+    "id": "h4",
+    "slotType": "HI",
+    "position": 4,
+    "typeID": 2410,
+    "state": "ACTIVE",
+    "chargeTypeID": 209
+   },
+   {
+    "id": "h5",
+    "slotType": "HI",
+    "position": 5,
+    "typeID": 2410,
+    "state": "ACTIVE",
+    "chargeTypeID": 209
+   },
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 12058,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "m1",
+    "slotType": "MED",
+    "position": 1,
+    "typeID": 3841,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "m2",
+    "slotType": "MED",
+    "position": 2,
+    "typeID": 3841,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "m3",
+    "slotType": "MED",
+    "position": 3,
+    "typeID": 2281,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "m4",
+    "slotType": "MED",
+    "position": 4,
+    "typeID": 2301,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 22291,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l1",
+    "slotType": "LO",
+    "position": 1,
+    "typeID": 22291,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l2",
+    "slotType": "LO",
+    "position": 2,
+    "typeID": 2048,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l3",
+    "slotType": "LO",
+    "position": 3,
+    "typeID": 2048,
+    "state": "OFFLINE"
+   }
+  ],
+  "projectedFits": [
+   {
+    "fit": {
+     "shipTypeID": 634,
+     "modules": [
+      {
+       "id": "h0",
+       "slotType": "HI",
+       "position": 0,
+       "typeID": 41477,
+       "state": "OVERLOAD",
+       "chargeTypeID": 28668
+      },
+      {
+       "id": "h1",
+       "slotType": "HI",
+       "position": 1,
+       "typeID": 4296,
+       "state": "ACTIVE"
+      }
+     ]
+    },
+    "amount": 1,
+    "projectionRange": null,
+    "active": true
+   },
+   {
+    "fit": {
+     "shipTypeID": 49713,
+     "modules": [
+      {
+       "id": "h0",
+       "slotType": "HI",
+       "position": 0,
+       "typeID": 49773,
+       "state": "ACTIVE"
+      }
+     ]
+    },
+    "amount": 1,
+    "projectionRange": 10000,
+    "active": true
+   },
+   {
+    "fit": {
+     "shipTypeID": 626,
+     "modules": [],
+     "drones": [
+      {
+       "typeID": 23711,
+       "count": 5,
+       "active": 5
+      },
+      {
+       "typeID": 23719,
+       "count": 2,
+       "active": 2
+      }
+     ]
+    },
+    "amount": 1,
+    "projectionRange": null,
+    "active": true
+   },
+   {
+    "fit": {
+     "shipTypeID": 11985,
+     "modules": [
+      {
+       "id": "h0",
+       "slotType": "HI",
+       "position": 0,
+       "typeID": 41481,
+       "state": "ACTIVE",
+       "chargeTypeID": 11283
+      }
+     ]
+    },
+    "amount": 2,
+    "projectionRange": 30000,
+    "active": true
+   }
+  ]
+ },
+ {
+  "id": "prj-fit-huginn-web-rifter",
+  "note": "Rifter webbed at 15 km (out of an unbonused web's range) by a Huginn (hull web range bonus) also painting it; a Keres damps it at 20 km",
+  "shipTypeID": 587,
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 2889,
+    "state": "ACTIVE",
+    "chargeTypeID": 21898
+   },
+   {
+    "id": "h1",
+    "slotType": "HI",
+    "position": 1,
+    "typeID": 2889,
+    "state": "ACTIVE",
+    "chargeTypeID": 21898
+   },
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 438,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 2048,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l1",
+    "slotType": "LO",
+    "position": 1,
+    "typeID": 1183,
+    "state": "ACTIVE"
+   }
+  ],
+  "projectedFits": [
+   {
+    "fit": {
+     "shipTypeID": 11961,
+     "modules": [
+      {
+       "id": "m0",
+       "slotType": "MED",
+       "position": 0,
+       "typeID": 527,
+       "state": "ACTIVE"
+      },
+      {
+       "id": "m1",
+       "slotType": "MED",
+       "position": 1,
+       "typeID": 19806,
+       "state": "ACTIVE"
+      },
+      {
+       "id": "l0",
+       "slotType": "LO",
+       "position": 0,
+       "typeID": 2048,
+       "state": "ACTIVE"
+      }
+     ]
+    },
+    "amount": 1,
+    "projectionRange": 15000,
+    "active": true
+   },
+   {
+    "fit": {
+     "shipTypeID": 11174,
+     "modules": [
+      {
+       "id": "m0",
+       "slotType": "MED",
+       "position": 0,
+       "typeID": 1969,
+       "state": "ACTIVE",
+       "chargeTypeID": 29015
+      }
+     ]
+    },
+    "amount": 1,
+    "projectionRange": 20000,
+    "active": true
+   }
+  ]
+ },
+ {
+  "id": "cap-vexor-local-neut-nos",
+  "note": "Vexor with its own Medium Energy Neutralizer II and Medium Energy Nosferatu II active: pyfa forces the nos capacitorNeed to -powerTransferAmount (Effect6197, module context), so it fills the own cap",
+  "shipTypeID": 626,
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 12267,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "h1",
+    "slotType": "HI",
+    "position": 1,
+    "typeID": 12259,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 440,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 3530,
+    "state": "ACTIVE"
+   }
+  ]
+ },
+ {
+  "id": "prj-fit-neut-nos-stiletto",
+  "note": "Stiletto with MWD and scram on, neuted and nossed by a projected Curse (2 Medium Energy Neutralizer II + Medium Energy Nosferatu II) at 10 km",
+  "shipTypeID": 11198,
+  "modules": [
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 440,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "m1",
+    "slotType": "MED",
+    "position": 1,
+    "typeID": 448,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 2048,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 2404,
+    "state": "ACTIVE",
+    "chargeTypeID": 210
+   }
+  ],
+  "projectedFits": [
+   {
+    "fit": {
+     "shipTypeID": 20125,
+     "modules": [
+      {
+       "id": "h0",
+       "slotType": "HI",
+       "position": 0,
+       "typeID": 12267,
+       "state": "ACTIVE"
+      },
+      {
+       "id": "h1",
+       "slotType": "HI",
+       "position": 1,
+       "typeID": 12267,
+       "state": "ACTIVE"
+      },
+      {
+       "id": "h2",
+       "slotType": "HI",
+       "position": 2,
+       "typeID": 12259,
+       "state": "ACTIVE"
+      }
+     ]
+    },
+    "amount": 1,
+    "projectionRange": 10000,
+    "active": true
+   }
+  ]
+ },
+ {
+  "id": "prj-capital-neut-sig-vexor",
+  "note": "Vexor with MWD on under a single projected Capital Energy Neutralizer II: drain reduced by signatureRadius / energyNeutralizerSignatureResolution",
+  "shipTypeID": 626,
+  "modules": [
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 440,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 3530,
+    "state": "ACTIVE"
+   }
+  ],
+  "projected": [
+   {
+    "typeID": 40662,
+    "state": "ACTIVE"
+   }
+  ]
+ },
+ {
+  "id": "prj-nos-capxfer-rifter",
+  "note": "Rifter with AB and armor repairer on, a single projected Small Energy Nosferatu II in falloff (12 km), two Medium Remote Capacitor Transmitter II and a Heavy Energy Neutralizer II switched off",
+  "shipTypeID": 587,
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 2889,
+    "state": "ACTIVE",
+    "chargeTypeID": 21898
+   },
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 438,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 1183,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l1",
+    "slotType": "LO",
+    "position": 1,
+    "typeID": 2048,
+    "state": "ACTIVE"
+   }
+  ],
+  "projected": [
+   {
+    "typeID": 13001,
+    "state": "ACTIVE",
+    "projectionRange": 12000
+   },
+   {
+    "typeID": 12221,
+    "state": "ACTIVE"
+   },
+   {
+    "typeID": 12221,
+    "state": "ACTIVE"
+   },
+   {
+    "typeID": 12271,
+    "state": "ONLINE"
+   }
+  ]
+ },
+ {
+  "id": "prj-fit-ev-drones-rifter",
+  "note": "Rifter with AB and armor repairer on, neuted by 3 Acolyte EV-300 of a projected Arbitrator (2 of 3 active)",
+  "shipTypeID": 587,
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 2889,
+    "state": "ACTIVE",
+    "chargeTypeID": 21898
+   },
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 438,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 1183,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l1",
+    "slotType": "LO",
+    "position": 1,
+    "typeID": 2048,
+    "state": "ACTIVE"
+   }
+  ],
+  "projectedFits": [
+   {
+    "fit": {
+     "shipTypeID": 628,
+     "modules": [],
+     "drones": [
+      {
+       "typeID": 23659,
+       "count": 3,
+       "active": 2
+      }
+     ]
+    },
+    "amount": 1,
+    "projectionRange": null,
+    "active": true
+   }
+  ]
+ },
+ {
+  "id": "prj-fit-cenobite-hurricane",
+  "note": "Hurricane with MWD and armor repairer on, neuted by a projected Archon's Cenobite I squadron",
+  "shipTypeID": 24702,
+  "modules": [
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 12076,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 3540,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l1",
+    "slotType": "LO",
+    "position": 1,
+    "typeID": 2048,
+    "state": "ACTIVE"
+   }
+  ],
+  "projectedFits": [
+   {
+    "fit": {
+     "shipTypeID": 23757,
+     "modules": [],
+     "fighters": [
+      {
+       "typeID": 37599,
+       "count": 3,
+       "active": true
+      }
+     ]
+    },
+    "amount": 1,
+    "projectionRange": null,
+    "active": true
+   }
+  ]
+ },
+ {
+  "id": "prj-fit-capxfer-x2-punisher",
+  "note": "Punisher with armor repairer and MWD on, fed by two copies of a projected Guardian with 2 Large Remote Capacitor Transmitter II, one Guardian copy set inactive in a second entry",
+  "shipTypeID": 597,
+  "modules": [
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 440,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 1183,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l1",
+    "slotType": "LO",
+    "position": 1,
+    "typeID": 1183,
+    "state": "ACTIVE"
+   }
+  ],
+  "projectedFits": [
+   {
+    "fit": {
+     "shipTypeID": 11987,
+     "modules": [
+      {
+       "id": "h0",
+       "slotType": "HI",
+       "position": 0,
+       "typeID": 12102,
+       "state": "ACTIVE"
+      },
+      {
+       "id": "h1",
+       "slotType": "HI",
+       "position": 1,
+       "typeID": 12102,
+       "state": "ACTIVE"
+      }
+     ]
+    },
+    "amount": 2,
+    "projectionRange": null,
+    "active": true
+   },
+   {
+    "fit": {
+     "shipTypeID": 11987,
+     "modules": [
+      {
+       "id": "h0",
+       "slotType": "HI",
+       "position": 0,
+       "typeID": 12102,
+       "state": "ACTIVE"
+      }
+     ]
+    },
+    "amount": 1,
+    "projectionRange": null,
+    "active": false
+   }
+  ]
+ },
+ {
+  "id": "prj-fit-void-bomb-typhoon",
+  "note": "Typhoon with MWD and armor repairer on, hit by Void Bombs of a projected Purifier (Bomb Launcher I): launcher speed + moduleReactivationDelay cycle",
+  "shipTypeID": 644,
+  "modules": [
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 12076,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 3540,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l1",
+    "slotType": "LO",
+    "position": 1,
+    "typeID": 2048,
+    "state": "ACTIVE"
+   }
+  ],
+  "projectedFits": [
+   {
+    "fit": {
+     "shipTypeID": 12038,
+     "modules": [
+      {
+       "id": "h0",
+       "slotType": "HI",
+       "position": 0,
+       "typeID": 27914,
+       "state": "ACTIVE",
+       "chargeTypeID": 27924
+      }
+     ]
+    },
+    "amount": 1,
+    "projectionRange": null,
+    "active": true
+   }
+  ]
+ },
+ {
+  "id": "prj-neut-idle-punisher",
+  "note": "Punisher with no module drawing cap, two single projected Small Energy Neutralizer II: the incoming drains alone run the cap simulation",
+  "shipTypeID": 597,
+  "modules": [
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 1183,
+    "state": "ONLINE"
+   },
+   {
+    "id": "l1",
+    "slotType": "LO",
+    "position": 1,
+    "typeID": 2048,
+    "state": "ONLINE"
+   }
+  ],
+  "projected": [
+   {
+    "typeID": 13003,
+    "state": "ACTIVE"
+   },
+   {
+    "typeID": 13003,
+    "state": "ACTIVE"
+   }
+  ]
+ },
+ {
+  "id": "prj-neut-cap-battery-rifter",
+  "note": "Rifter with a Small Cap Battery II (energyWarfareResistance) and nothing else drawing cap, a single projected Medium Energy Neutralizer II",
+  "shipTypeID": 587,
+  "modules": [
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 3488,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 2048,
+    "state": "ACTIVE"
+   }
+  ],
+  "projected": [
+   {
+    "typeID": 12267,
+    "state": "ACTIVE"
+   }
+  ]
+ },
+ {
+  "id": "prj-capxfer-range-cut-rifter",
+  "note": "Rifter with AB and armor repairer on, a Small Remote Capacitor Transmitter II beyond its maxRange (no falloff: nothing) and a Medium one at 5 km",
+  "shipTypeID": 587,
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 2889,
+    "state": "ACTIVE",
+    "chargeTypeID": 21898
+   },
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 438,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 1183,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l1",
+    "slotType": "LO",
+    "position": 1,
+    "typeID": 2048,
+    "state": "ACTIVE"
+   }
+  ],
+  "projected": [
+   {
+    "typeID": 1190,
+    "state": "ACTIVE",
+    "projectionRange": 30000
+   },
+   {
+    "typeID": 12221,
+    "state": "ACTIVE",
+    "projectionRange": 5000
+   }
+  ]
+ },
+ {
+  "id": "prj-standup-burst-neut-typhoon",
+  "note": "Typhoon with MWD and armor repairer on, a single projected Standup Heavy Energy Neutralizer II in falloff (effect 6216) and an Energy Neutralization Burst Projector (6477)",
+  "shipTypeID": 644,
+  "modules": [
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 12076,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 3540,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l1",
+    "slotType": "LO",
+    "position": 1,
+    "typeID": 2048,
+    "state": "ACTIVE"
+   }
+  ],
+  "projected": [
+   {
+    "typeID": 47332,
+    "state": "ACTIVE",
+    "projectionRange": 60000
+   },
+   {
+    "typeID": 40636,
+    "state": "ACTIVE"
+   }
+  ]
+ },
+ {
+  "id": "prj-capxfer-bubble-onyx",
+  "note": "Onyx with its Warp Disruption Field Generator II on (pyfa forces disallowAssistance) and a Medium Armor Repairer II on: two single projected Medium Remote Capacitor Transmitter II give nothing",
+  "shipTypeID": 11995,
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 4248,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 3530,
+    "state": "ACTIVE"
+   }
+  ],
+  "projected": [
+   {
+    "typeID": 12221,
+    "state": "ACTIVE"
+   },
+   {
+    "typeID": 12221,
+    "state": "ACTIVE"
+   }
+  ]
+ },
+ {
+  "id": "prj-capital-nos-neut-sig-thorax",
+  "note": "Thorax with MWD on, single projected Capital Energy Neutralizer II (runTime normal: signature before the MWD bloom) and Capital Energy Nosferatu II (runTime late: after it)",
+  "shipTypeID": 627,
+  "modules": [
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 440,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 3530,
+    "state": "ACTIVE"
+   }
+  ],
+  "projected": [
+   {
+    "typeID": 40662,
+    "state": "ACTIVE"
+   },
+   {
+    "typeID": 40668,
+    "state": "ACTIVE"
+   }
+  ]
+ },
+ {
+  "id": "prj-fit-capital-neut-sig-vexor",
+  "note": "Vexor with MWD on, neuted by a projected Avatar's Capital Energy Neutralizer II: a projected fit reads the signature after the MWD bloom",
+  "shipTypeID": 626,
+  "modules": [
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 440,
+    "state": "ACTIVE"
+   }
+  ],
+  "projectedFits": [
+   {
+    "fit": {
+     "shipTypeID": 11567,
+     "modules": [
+      {
+       "id": "h0",
+       "slotType": "HI",
+       "position": 0,
+       "typeID": 40662,
+       "state": "ACTIVE"
+      }
+     ]
+    },
+    "amount": 1,
+    "projectionRange": null,
+    "active": true
+   }
+  ]
+ },
+ {
+  "id": "prj-scram-mwd-stiletto",
+  "note": "Stiletto with its MWD on, a single projected Warp Scrambler II at 5 km: like pyfa the MWD keeps its speed and signature (the scram only blocks activation in the GUI)",
+  "shipTypeID": 11198,
+  "modules": [
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 440,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "m1",
+    "slotType": "MED",
+    "position": 1,
+    "typeID": 448,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 2048,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 2404,
+    "state": "ACTIVE",
+    "chargeTypeID": 210
+   }
+  ],
+  "projected": [
+   {
+    "typeID": 448,
+    "state": "ACTIVE",
+    "projectionRange": 5000
    }
   ]
  }

@@ -86,6 +86,9 @@ export class ItemState {
     attrSchema: ReadonlyMap<number, SdeAttribute> | null = null
 
     readonly attrs = new Map<number, ModifiedAttribute>()
+    /** "fit:<i>" when the item belongs to projectedFits[i] (afflictions 'projected' "fit:<i>:<id>");
+     *  empty for the fit's own items and the single projected sources. */
+    projectedFrom = ''
 
     constructor(init: ItemStateInit) {
         this.kind = init.kind
@@ -152,10 +155,30 @@ export class ItemState {
     }
 
     /** Compute the current modified value (cached until next addAffliction). */
+    /** Source kind and id of the item's afflictions ('projected' "fit:<i>:<id>" for a projected fit's
+     *  items). */
+    afflictionSource(kind: ModifierAffliction['sourceKind']): [ModifierAffliction['sourceKind'], string] {
+        if (this.projectedFrom !== '') return ['projected', `${this.projectedFrom}:${this.id}`]
+        return [kind, this.id]
+    }
+
     getFinal(id: number, fallback = 0): number {
         const ma = this.attrs.get(id)
         if (!ma) return fallback
         return this.clampToCaps(id, ma.compute())
+    }
+
+    /** `getFinal` without the afflictions `skip` rejects (a fresh computation, the cache is untouched):
+     *  what a pyfa handler reads before some later-runtime effect has applied. */
+    getFinalExcluding(id: number, skip: (a: ModifierAffliction) => boolean, fallback = 0): number {
+        const ma = this.attrs.get(id)
+        if (!ma) return fallback
+        const tmp = new ModifiedAttribute(ma.attributeID, ma.base)
+        for (const a of ma.afflictions) {
+            if (skip(a)) continue
+            tmp.addAffliction(a)
+        }
+        return this.clampToCaps(id, tmp.compute())
     }
 
     /**
