@@ -4171,5 +4171,365 @@
     "projectionRange": 5000
    }
   ]
+ },
+ {
+  "id": "skl-phoenix-siege-untrained-xl-cruise",
+  "note": "Phoenix, 3 XL Cruise II + Siege Module II, pilot without Caldari Dreadnought, XL Cruise Missiles and their specialization: the siege +200% missile damage selects the charges by required skill, it does not need the skill trained",
+  "shipTypeID": 19726,
+  "skills": {
+   "default": 5,
+   "levels": {
+    "20530": 0,
+    "32435": 0,
+    "41410": 0
+   }
+  },
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 37295,
+    "state": "ACTIVE",
+    "chargeTypeID": 41294
+   },
+   {
+    "id": "h1",
+    "slotType": "HI",
+    "position": 1,
+    "typeID": 37295,
+    "state": "ACTIVE",
+    "chargeTypeID": 41294
+   },
+   {
+    "id": "h2",
+    "slotType": "HI",
+    "position": 2,
+    "typeID": 37295,
+    "state": "ACTIVE",
+    "chargeTypeID": 41294
+   },
+   {
+    "id": "h3",
+    "slotType": "HI",
+    "position": 3,
+    "typeID": 4292,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "h4",
+    "slotType": "HI",
+    "position": 4,
+    "typeID": 15963,
+    "state": "ONLINE"
+   },
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 35790,
+    "state": "ACTIVE",
+    "chargeTypeID": 35794
+   },
+   {
+    "id": "m1",
+    "slotType": "MED",
+    "position": 1,
+    "typeID": 35790,
+    "state": "ACTIVE",
+    "chargeTypeID": 35794
+   },
+   {
+    "id": "m2",
+    "slotType": "MED",
+    "position": 2,
+    "typeID": 2281,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "m3",
+    "slotType": "MED",
+    "position": 3,
+    "typeID": 1952,
+    "state": "ACTIVE",
+    "chargeTypeID": 29009
+   },
+   {
+    "id": "m4",
+    "slotType": "MED",
+    "position": 4,
+    "typeID": 41459,
+    "state": "ONLINE"
+   },
+   {
+    "id": "m5",
+    "slotType": "MED",
+    "position": 5,
+    "typeID": 41459,
+    "state": "ONLINE"
+   },
+   {
+    "id": "m6",
+    "slotType": "MED",
+    "position": 6,
+    "typeID": 41459,
+    "state": "ONLINE"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 2048,
+    "state": "ONLINE"
+   },
+   {
+    "id": "l1",
+    "slotType": "LO",
+    "position": 1,
+    "typeID": 15683,
+    "state": "ONLINE"
+   },
+   {
+    "id": "l2",
+    "slotType": "LO",
+    "position": 2,
+    "typeID": 15683,
+    "state": "ONLINE"
+   },
+   {
+    "id": "l3",
+    "slotType": "LO",
+    "position": 3,
+    "typeID": 41196,
+    "state": "ONLINE"
+   },
+   {
+    "id": "l4",
+    "slotType": "LO",
+    "position": 4,
+    "typeID": 41196,
+    "state": "ONLINE"
+   },
+   {
+    "id": "r0",
+    "slotType": "RIG",
+    "position": 0,
+    "typeID": 31612,
+    "state": "ONLINE"
+   },
+   {
+    "id": "r1",
+    "slotType": "RIG",
+    "position": 1,
+    "typeID": 31612,
+    "state": "ONLINE"
+   },
+   {
+    "id": "r2",
+    "slotType": "RIG",
+    "position": 2,
+    "typeID": 31624,
+    "state": "ONLINE"
+   }
+  ]
+ },
+ {
+  "id": "skl-rifter-untrained",
+  "note": "Rifter with no skill trained at all",
+  "shipTypeID": 587,
+  "skills": {
+   "default": 0
+  },
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 2889,
+    "state": "ACTIVE",
+    "chargeTypeID": 21898
+   },
+   {
+    "id": "h1",
+    "slotType": "HI",
+    "position": 1,
+    "typeID": 2889,
+    "state": "ACTIVE",
+    "chargeTypeID": 21898
+   },
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 438,
+    "state": "OVERLOAD"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 2048,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l1",
+    "slotType": "LO",
+    "position": 1,
+    "typeID": 1183,
+    "state": "ACTIVE"
+   }
+  ]
+ },
+ {
+  "id": "skl-t3c-untrained",
+  "note": "Strategic Cruiser with no skill trained at all",
+  "shipTypeID": 29984,
+  "skills": {
+   "default": 0
+  },
+  "subsystems": [
+   {
+    "typeID": 45627
+   },
+   {
+    "typeID": 45590
+   },
+   {
+    "typeID": 45615
+   },
+   {
+    "typeID": 45601
+   }
+  ],
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 2410,
+    "state": "OVERLOAD",
+    "chargeTypeID": 209
+   },
+   {
+    "id": "h1",
+    "slotType": "HI",
+    "position": 1,
+    "typeID": 2410,
+    "state": "OVERLOAD",
+    "chargeTypeID": 209
+   },
+   {
+    "id": "h2",
+    "slotType": "HI",
+    "position": 2,
+    "typeID": 2410,
+    "state": "ACTIVE",
+    "chargeTypeID": 209
+   },
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 12058,
+    "state": "OVERLOAD"
+   },
+   {
+    "id": "m1",
+    "slotType": "MED",
+    "position": 1,
+    "typeID": 3841,
+    "state": "ONLINE"
+   },
+   {
+    "id": "m2",
+    "slotType": "MED",
+    "position": 2,
+    "typeID": 2281,
+    "state": "OVERLOAD"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 22291,
+    "state": "ONLINE"
+   }
+  ]
+ },
+ {
+  "id": "skl-punisher-level-3",
+  "note": "Punisher, every skill at III",
+  "shipTypeID": 597,
+  "skills": {
+   "default": 3
+  },
+  "modules": [
+   {
+    "id": "h0",
+    "slotType": "HI",
+    "position": 0,
+    "typeID": 3041,
+    "state": "OVERLOAD",
+    "chargeTypeID": 23071
+   },
+   {
+    "id": "h1",
+    "slotType": "HI",
+    "position": 1,
+    "typeID": 3041,
+    "state": "OVERLOAD",
+    "chargeTypeID": 23071
+   },
+   {
+    "id": "h2",
+    "slotType": "HI",
+    "position": 2,
+    "typeID": 3041,
+    "state": "OVERLOAD",
+    "chargeTypeID": 23071
+   },
+   {
+    "id": "m0",
+    "slotType": "MED",
+    "position": 0,
+    "typeID": 438,
+    "state": "OVERLOAD"
+   },
+   {
+    "id": "m1",
+    "slotType": "MED",
+    "position": 1,
+    "typeID": 3244,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l0",
+    "slotType": "LO",
+    "position": 0,
+    "typeID": 2364,
+    "state": "OVERLOAD"
+   },
+   {
+    "id": "l1",
+    "slotType": "LO",
+    "position": 1,
+    "typeID": 2364,
+    "state": "ACTIVE"
+   },
+   {
+    "id": "l2",
+    "slotType": "LO",
+    "position": 2,
+    "typeID": 1183,
+    "state": "OVERLOAD"
+   },
+   {
+    "id": "l3",
+    "slotType": "LO",
+    "position": 3,
+    "typeID": 2048,
+    "state": "ACTIVE"
+   }
+  ]
  }
 ]
