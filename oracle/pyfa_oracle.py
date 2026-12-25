@@ -27,6 +27,9 @@ byte-for-byte what it was before they existed):
                                     the way pyfa's GUI adds one
     "factorReload": false           Fit.factorReload (pyfa's default is False)
     "spoolPercent": 0.5             spool of the remote repairers (default 1)
+    "skills": {"default": 5, "levels": {"<skillTypeID>": 0}}
+                                    the pilot's skills (default: All V); nested
+                                    fits read their own key, so they stay All V
     "commandLinks":  [ {"linkType": "shield_all", "strength": 5,
                         "mindlink": false, "active": true} ]
     "commandFits":   [ {"fit": <fit-spec>, "active": true} ]
@@ -105,6 +108,16 @@ def _known(tid):
         return False
 
 
+def _character(skills):
+    """A pilot with `default` in every skill except `levels`. Level 0 = not
+    learned (None), what an ESI import leaves for a skill the pilot lacks."""
+    default = skills.get("default", 5)
+    char = Character("scenario pilot", default or None)
+    for tid, level in (skills.get("levels") or {}).items():
+        char.getSkill(int(tid)).setLevel(int(level) or None, ignoreRestrict=True)
+    return char
+
+
 def build_fit(spec):
     """Build the pyfa fit. Returns (fit, dropped) where `dropped` lists every
     typeID the pinned staticdata could not supply."""
@@ -115,7 +128,7 @@ def build_fit(spec):
 
     fit = Fit()
     fit.ship = Ship(_item(spec["shipTypeID"]))
-    fit.character = _CHAR
+    fit.character = _character(spec["skills"]) if spec.get("skills") else _CHAR
     # Implants must be read off the FIT. `appliedImplants` returns
     # character.implants when implantLocation == CHARACTER, and the All-V
     # character has none — the fit's implants would silently do nothing.

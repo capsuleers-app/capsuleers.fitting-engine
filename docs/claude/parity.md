@@ -122,7 +122,7 @@ fit projection, remote reps, mining: SITE-230 plan in `../../docs/claude/pyfa-pa
   written by the oracle, so they are identical to the Go twin's by construction; it refuses when a type
   drifts). Never by hand.
 - `npm run test:pyfa` runs it after the 662 suite and prints its own gate line
-  `Summary ext: N passed, 0 failed.` (6261 today: 70 scenarios, 0 pending); the Go twin runs it as
+  `Summary ext: N passed, 0 failed.` (6624 today: 74 scenarios, 0 pending); the Go twin runs it as
   `TestParityExt`. Every schema key is one assertion, harness tolerance (1 % / 0.01).
 - `npm run diff -- --source=scenarios`: the same scenarios against pyfa live; NOT in `--source=all` yet.
 - Graphs (`docs/claude/graphs.md`): `graph-scenarios.json` (fit + `requests` = GraphRequest) and
@@ -139,6 +139,11 @@ fit projection, remote reps, mining: SITE-230 plan in `../../docs/claude/pyfa-pa
   Pulsar (cycle times rounded here, int()-truncated in pyfa) and 29193/30391, which pyfa cannot project.
   Bomb and fighters fixed in fix/fighter-bomb-dps (`dps-*` scenarios): weapon cycle + `moduleReactivationDelay`,
   per-ability fighter duration, squadron clamped to `fighterSquadronMaxSize`, abilities switched on like pyfa.
+- Pilot skills (`skl-*` scenarios): key `skills` `{"default": 0..5, "levels": {"<typeID>": n}}`, to oracle and
+  engine, absent = All V. The other corpora are All V only and never saw skill filters gated on the level: the
+  skill of a Location/OwnerRequiredSkillModifier SELECTS the targets, it need not be trained (bug report 110,
+  siege). After the fix the `generated` corpus at skill 0 and III equals pyfa (before, at 0, 408 of 1720 differed;
+  measured on the Go twin).
 - Schema: `offense.droneDps` = drones + fighters (like pyfa's `getDroneDps`); per item, summed per type,
   `offense.droneDpsByType.<typeID>`, `offense.fighterAbilityDps.<typeID>.<effectID>` and
   `offense.fighterAbilityEnabled.<typeID>.<effectID>` (= `drones[id].dps`, `fighters[id].abilities`).

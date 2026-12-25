@@ -871,8 +871,8 @@ function computeModifierValue(
     //
     //   B. `modifyingAttributeID` is NOT a `subsystemBonus*` attr (e.g.
     //      `subsystemCommandBurstFittingReduction = -95`): value is the
-    //      FULL bonus, NOT per-level. The skill in LRSM gates whether the
-    //      bonus fires (level >= 1) but doesn't scale it. Without this
+    //      FULL bonus, NOT per-level. The skill in LRSM only selects the
+    //      target items, trained or not; it doesn't scale it. Without this
     //      branch, Legion's Support Processor multiplies the -95 % CPU
     //      reduction by Leadership V → -475 %, taking module CPU negative.
     if (source.kind === 'subsystem') {
@@ -884,11 +884,10 @@ function computeModifierValue(
         }
         // Case B: source attr is NOT a per-level subsystem bonus — value is
         // FLAT. For LRSM/ORSM, the modifier's `skillTypeID` is just a
-        // target-filter prerequisite; only gate on level >= 1.
+        // target filter: it applies even if the pilot has not trained it.
         if (mi.func === 'LocationRequiredSkillModifier'
             || mi.func === 'OwnerRequiredSkillModifier') {
             if (mi.skillTypeID === undefined) return null
-            if (ctx.skillLevel(mi.skillTypeID) === 0) return null
         }
         return { value: baseValue, scaled: false }
     }
@@ -896,8 +895,10 @@ function computeModifierValue(
     // MODULE / CHARGE / DRONE / FIGHTER / MODE source LRSM/ORSM: the modifier's
     // `skillTypeID` is a TARGET FILTER (e.g. rig drawback `drawbackCPUNeedLaunchers`
     // targets all modules requiring Missile Launcher Operation, but the rig's
-    // attr_1138 = 10 is the FULL drawback at any non-zero skill level — not
-    // per-level). Without this branch, our generic "scale by level" path
+    // attr_1138 = 10 is the FULL drawback at any skill level, 0 included — not
+    // per-level). pyfa: `item.requiresSkill(...)`, never the pilot's level. Gating
+    // on it cost the Siege Module its +200 % missile damage for a pilot without
+    // XL Cruise Missiles. Without this branch, our generic "scale by level" path
     // multiplied:
     //   - Small Rocket Fuel Cache rig's +10 % launcher-CPU drawback × Missile
     //     Launcher Op V → +50 % per rig.
@@ -908,8 +909,6 @@ function computeModifierValue(
         || source.kind === 'fighter' || source.kind === 'mode')
         && (mi.func === 'LocationRequiredSkillModifier' || mi.func === 'OwnerRequiredSkillModifier')) {
         if (mi.skillTypeID === undefined) return null
-        const level = ctx.skillLevel(mi.skillTypeID)
-        if (level === 0) return null
         return { value: baseValue, scaled: false }
     }
 
@@ -954,9 +953,6 @@ function computeModifierValue(
     if (mi.func === 'LocationRequiredSkillModifier' || mi.func === 'OwnerRequiredSkillModifier') {
         const skillID = mi.skillTypeID
         if (skillID === undefined) return null
-        const level = ctx.skillLevel(skillID)
-        if (level === 0) return null  // skill at 0 → modifier inactive
-
         // SHIP-source bonuses reaching here are FLAT, not skill-scaled. Pyfa
         // takes the value verbatim; the LRSM/ORSM `skillTypeID` only SELECTS
         // which items receive the bonus (Drones, a turret skill, Propulsion
@@ -1006,6 +1002,8 @@ function computeModifierValue(
         if (itemRequiresSkill(source, skillID)) {
             return { value: baseValue, scaled: false }
         }
+        const level = ctx.skillLevel(skillID)
+        if (level === 0) return null  // per-level bonus: nothing at level 0
         return { value: baseValue * level, scaled: true }
     }
 

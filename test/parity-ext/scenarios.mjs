@@ -21,8 +21,8 @@ import { oursToSchema, flatten, diffStats } from '../diff/stat-schema.mjs'
 
 export const SCENARIOS = 'test/parity-ext/scenarios.json'
 export const EXT_FIXTURES = 'test/parity-ext/fixtures-ext.json'
-// Passed to the oracle verbatim (systemEffectTypeID, spoolPercent, commandLinks, commandFits, projectedFits and projected also to our engine, via computeOurs).
-const ORACLE_KEYS = ['systemEffectTypeID', 'factorReload', 'commandLinks', 'commandFits', 'projectedFits', 'projected', 'spoolPercent']
+// Passed to the oracle verbatim (systemEffectTypeID, spoolPercent, skills, commandLinks, commandFits, projectedFits and projected also to our engine, via computeOurs).
+const ORACLE_KEYS = ['systemEffectTypeID', 'factorReload', 'commandLinks', 'commandFits', 'projectedFits', 'projected', 'spoolPercent', 'skills']
 
 export function loadScenarios(root) {
     const list = JSON.parse(readFileSync(resolve(root, SCENARIOS), 'utf8'))
@@ -59,6 +59,7 @@ export function scenarioSpec(sc) {
         boosters: (sc.boosters ?? []).map(b => ({ typeID: b.typeID, activeSideEffects: b.sideEffects ?? [] })),
         systemEffectTypeID: sc.systemEffectTypeID,
         spoolPercent: sc.spoolPercent,
+        skills: sc.skills,
         commandLinks: (sc.commandLinks ?? []).map(l => ({ linkType: l.linkType, strength: l.strength ?? 0,
             mindlink: l.mindlink ?? false, active: l.active ?? true })),
         commandFits: sc.commandFits, projectedFits: sc.projectedFits,
@@ -79,10 +80,18 @@ export function computeOurs(computeFit, dataset, ourFit, spec, skillProfile, dam
     return flatten(oursToSchema(computeFit(ourFit, dataset, ourOptions(spec, skillProfile, damageProfile))))
 }
 
+/** The scenario's pilot: every skill at `default` except `levels` (absent = All V). Skills at 0 are left
+ *  out, like an ESI import. */
+function pilotProfile(skills, allV) {
+    if (!skills) return allV
+    const levels = Object.keys(allV.skills).map(id => [id, skills.levels?.[id] ?? skills.default ?? 5])
+    return { name: 'scenario pilot', isDefault: false, source: 'manual', skills: Object.fromEntries(levels.filter(([, l]) => l > 0)) }
+}
+
 /** ComputeFitOptions of a scenario (computeOurs and the graph suite: a graph of a fit under projections
  *  sees them like pyfa, whose graph_spec builds the fit with build_fit + link_fits). */
 export function ourOptions(spec, skillProfile, damageProfile) {
-    return { skillProfile, damageProfile, systemEffectTypeID: spec.systemEffectTypeID ?? null,
+    return { skillProfile: pilotProfile(spec.skills, skillProfile), damageProfile, systemEffectTypeID: spec.systemEffectTypeID ?? null,
         ...(spec.spoolPercent !== undefined ? { spoolPercent: spec.spoolPercent } : {}),
         ...(spec.commandLinks?.length ? { commandLinks: spec.commandLinks } : {}),
         // skillProfile absent: the engine's default for nested fits (All V, like the oracle).
