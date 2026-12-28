@@ -26,7 +26,8 @@ and `release.yml` publishes via npm trusted publishing (OIDC, `id-token: write`,
     tag nor the npm version exists (never overwritten); master moved -> red run, the queued run releases
     the new tip.
 - **`.github/workflows/sde-refresh.yml`** — daily cron; rebuilds `data/` from CCP's latest SDE and,
-  *only if the bundle changed and parity stays green*, pushes a `chore(data): refresh SDE bundle…` commit
+  *only if a bundled file changed (a new CCP build number with identical files is ignored, so `data/.build`
+  stays at the last released build: `scripts/data-changed.sh`) and parity stays green*, pushes a `chore(data): refresh SDE bundle…` commit
   (no `[auto]`), which starts `release.yml`. If that release goes red, re-run it: the next refresh sees no
   change and does not retry. `release.yml` spots the commit and its version is strictly above BOTH this package and the Go twin
   (`next-version.sh sde`), so it never reuses a version the twin tagged with older data. On parity failure
