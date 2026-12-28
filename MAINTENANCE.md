@@ -17,7 +17,7 @@ Flow ([`sde-refresh.yml`](.github/workflows/sde-refresh.yml), daily 05:00 UTC):
    (`sde.evetech.net/tranquility/latest/`), downloads only the needed tables and converts
    them to the legacy zip shape (rules: `../../docs/claude/sde-legacy-converter.py`), then `scripts/build-bundle.ts` rebuilds the content-hashed bundle.
 2. Gate: `npm run test:pyfa` + `npm run audit:coverage`. **Green** → commit
-   `data/`, `npm version patch`, publish to npm. **Red** → report on the single
+   `data/` to master; that push starts `release.yml`, which bumps and publishes to npm. **Red** → report on the single
    open `sde-refresh` issue and fail the run; nothing is published.
 3. Consumers (capsuleers.app, Capsuleers.Intel, Capsuleers.IA) each run
    Dependabot scoped to this one dependency with automerge, so a green refresh

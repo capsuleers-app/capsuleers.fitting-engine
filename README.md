@@ -102,7 +102,7 @@ tracked and ported, then re-checked against **both** the fixture suite
 before release. See [`MAINTENANCE.md`](./MAINTENANCE.md) for the update flows.
 
 Releases follow two CI paths, both gated on parity + coverage: daily
-**SDE-bundle refreshes** auto-publish a patch when CCP's data changes and parity
+**SDE-bundle refreshes** release a patch (through `release.yml`) when CCP's data changes and parity
 stays green (`sde-refresh` workflow), while **code-only fixes** ship via a manual
 `workflow_dispatch` release (engine changes don't touch `data/`, so they never
 trigger the data path). See [`RELEASE.md`](./RELEASE.md).
