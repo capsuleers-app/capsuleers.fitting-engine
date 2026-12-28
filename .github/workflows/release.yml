@@ -2,14 +2,14 @@ name: release
 
 # Automatic code-release: every push to master (= every merged PR) bumps the version, publishes to npm
 # via npm trusted publishing (OIDC, `prod` environment, no token) and pushes the release commit + tag vX.Y.Z. Manual workflow_dispatch stays for
-# a minor/major bump. Data releases still come from sde-refresh.yml (daily).
+# a minor/major bump. Data releases too: sde-refresh.yml (daily) only pushes the new data/ commit.
 #
 # Version rule (scripts/next-version.sh): the Go twin's highest tag > mine -> reach it, otherwise
-# patch + 1. Two twin PRs merged in sequence, in either order, land on the same version in both repos.
+# patch + 1. If the unreleased commits include an sde-refresh one: strictly above both. Two twin PRs merged in sequence, in either order, land on the same version in both repos.
 #
 # No loops, no double releases:
 #   - push paths-ignore: docs, CI, tests, scripts, oracle, lockfile (nothing that changes the package);
-#   - a push whose tip commit is an `[auto]` commit (this workflow, sde-refresh, pyfa-pin-bump) or
+#   - a push whose tip commit is an `[auto]` commit (this workflow, pyfa-pin-bump) or
 #     already carries a v* tag releases nothing: that tip already includes everything before it;
 #   - `concurrency: release` is shared with sde-refresh, so the two never overlap.
 
@@ -101,6 +101,7 @@ jobs:
         id: decide
         env:
           EVENT: ${{ github.event_name }}
+          BUMP: ${{ inputs.bump || 'auto' }}
         run: |
           skip=false
           if [ "$EVENT" = push ]; then
@@ -111,6 +112,12 @@ jobs:
             fi
           fi
           echo "skip=$skip" >> "$GITHUB_OUTPUT"
+          # Unreleased sde-refresh data -> never reuse a version the twin tagged with older data.
+          last="v$(node -p "require('./package.json').version")"
+          if [ "$BUMP" = auto ] && [ -n "$(git log --format=%h --grep='^chore(data): refresh SDE bundle' "$last..HEAD")" ]; then
+            BUMP=sde
+          fi
+          echo "bump=$BUMP" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-node@v7
         if: steps.decide.outputs.skip != 'true'
@@ -126,7 +133,7 @@ jobs:
         id: ver
         if: steps.decide.outputs.skip != 'true'
         env:
-          BUMP: ${{ inputs.bump || 'auto' }}
+          BUMP: ${{ steps.decide.outputs.bump }}
         run: |
           V=$(bash scripts/next-version.sh "$BUMP")
           echo "v=$V" >> "$GITHUB_OUTPUT"
@@ -145,7 +152,7 @@ jobs:
       - name: Bump, publish & push
         if: steps.decide.outputs.skip != 'true'
         env:
-          BUMP: ${{ inputs.bump || 'auto' }}
+          BUMP: ${{ steps.decide.outputs.bump }}
           V: ${{ steps.ver.outputs.v }}
         run: |
           git config user.name  "capsuleers-bot"

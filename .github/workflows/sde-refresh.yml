@@ -1,9 +1,11 @@
 name: sde-refresh
 
 # Self-updating dataset. Daily, rebuild the bundled SDE from CCP's latest
-# SDE API (sde.evetech.net). If it changed AND parity + coverage stay green, bump a
-# patch version, commit the new data/, and auto-publish to npm. If parity fails
-# (a real CCP change broke an assumption), open an issue and DO NOT publish.
+# SDE API (sde.evetech.net). If it changed AND parity + coverage stay green, commit the new
+# data/ to master. That push starts release.yml, which bumps, publishes to npm and tags.
+# This workflow never publishes: npm rejects a publish from it (E404 on 2026-12-28), while
+# release.yml is accepted as trusted publisher. If parity fails (a real CCP change broke an
+# assumption), open an issue and DO NOT commit.
 
 on:
   schedule:
@@ -11,20 +13,16 @@ on:
   workflow_dispatch: {}
 
 permissions:
-  contents: write
+  contents: read   # the push uses the GitHub App token (a GITHUB_TOKEN push would not start release.yml)
   issues: write
-  id-token: write   # npm trusted publishing (OIDC): no NPM_TOKEN
 
 concurrency:
-  group: release   # shared with release.yml: never two publishes at once
+  group: release   # shared with release.yml: never a data push while a release is running
   cancel-in-progress: false
 
 jobs:
   refresh:
     runs-on: ubuntu-latest
-    # npm's trusted publisher for this package is bound to sde-refresh.yml + the `prod` environment
-    # (OIDC, no token): the job must declare it.
-    environment: prod
     steps:
       - name: Create GitHub App token
         id: app-token
@@ -41,9 +39,6 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 20
-          registry-url: https://registry.npmjs.org
-      - name: npm with trusted publishing (>= 11.5.1)
-        run: npm install -g npm@^11.5.1
       - run: npm ci
 
       - name: Rebuild dataset from latest CCP SDE
@@ -74,23 +69,16 @@ jobs:
           set -e
           cat gate.log
 
-      - name: Bump, commit & publish (green)
+      - name: Commit & push the dataset (green)
         if: steps.chg.outputs.changed == 'true' && steps.gate.outputs.ok == '0'
         run: |
           git config user.name  "capsuleers-bot"
           git config user.email "bot@capsuleers.app"
-          # Commit the refreshed dataset FIRST so the working tree is clean.
-          # `npm version` runs `git status --porcelain -uno` and treats *staged*
-          # changes as dirty too — a bare `git add data` before the bump fails
-          # with "Git working directory not clean." Commit, then let npm version
-          # create its own bump commit + tag on top of a clean tree.
+          # No `[auto]` in the subject: release.yml skips those, and here it must run. It recognises
+          # this exact subject and picks the `sde` version rule, so keep the two in sync.
           git add data
-          git commit -m "chore(data): refresh SDE bundle to build $(cat data/.build) [auto]"
-          # Strictly above BOTH this package and the Go twin's highest tag: a data release must not
-          # reuse a version the twin already tagged with older data (see scripts/next-version.sh).
-          npm version "$(bash scripts/next-version.sh sde)" -m "chore(release): v%s [auto]"
-          npm publish --access public   # prepublishOnly runs typecheck + build
-          git push --follow-tags
+          git commit -m "chore(data): refresh SDE bundle to build $(cat data/.build)"
+          git push origin HEAD:master
 
       # ONE open issue per outage, not one per day. The gate stayed red from
       # 2026-07-08 to 2026-08-05 (a single new effect, 12916) and this step filed

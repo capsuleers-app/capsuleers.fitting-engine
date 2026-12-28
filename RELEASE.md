@@ -26,16 +26,16 @@ npm publish              # unscoped public package; runs prepublishOnly (typeche
 
 After this, `npm view eve-fit-engine version` → `0.1.0`.
 
-> Subsequent data updates publish **automatically** via `.github/workflows/sde-refresh.yml`
-> (it only publishes when the SDE actually changes + parity stays green).
+> Subsequent data updates publish **automatically**: `.github/workflows/sde-refresh.yml` commits them and `release.yml` publishes
+> (only when the SDE actually changes + parity stays green).
 
 ## 2. Enable auto-publish CI (one-time)
 
 1. npm uses **trusted publishing** (OIDC), no token: on npmjs.com → package **Settings → Trusted Publisher**,
-   add GitHub Actions `capsuleers-app/capsuleers.fitting-engine` for **both** `release.yml` and
-   `sde-refresh.yml`, environment `prod`, "Allow npm publish" ticked. (Bypass-2FA tokens are being
+   add GitHub Actions `capsuleers-app/capsuleers.fitting-engine` for `release.yml` (the only
+   workflow that publishes), environment `prod`, "Allow npm publish" ticked. (Bypass-2FA tokens are being
    restricted by npm: an `NPM_TOKEN` started returning `E404` on publish in Dec 2026.)
-2. Both workflows declare `id-token: write` and upgrade npm to >= 11.5.1 before `npm publish`.
+2. `release.yml` declares `id-token: write` and upgrades npm to >= 11.5.1 before `npm publish`.
 3. (Optional) Trigger `sde-refresh.yml` once via **Actions → sde-refresh → Run workflow**
    to validate the pipeline (on unchanged data it will say "up to date" and not publish).
 
@@ -67,7 +67,7 @@ manifest together so the removed init container and the new image land at once.
   (`paths-ignore`, listed in `release.yml`); PRs never publish. A minor/major is a manual
   **Actions → release → Run workflow** (`bump`).
 - **EVE SDE update** → `sde-refresh.yml` (daily) rebuilds `data/` from CCP, runs
-  parity/coverage, and auto-publishes a patch if green. Bump the app dependency
+  parity/coverage, and commits it if green; that push starts `release.yml`, which publishes a patch. Bump the app dependency
   + redeploy to pick it up.
 - **Pyfa code change** → `pyfa-drift.yml` (weekly) opens an issue listing the
   changed effect IDs for a human to port (then parity gates the release).
