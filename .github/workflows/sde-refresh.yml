@@ -1,7 +1,8 @@
 name: sde-refresh
 
 # Self-updating dataset. Daily, rebuild the bundled SDE from CCP's latest
-# SDE API (sde.evetech.net). If it changed AND parity + coverage stay green, commit the new
+# SDE API (sde.evetech.net). If a bundled file changed
+# (a new build number alone does not count: scripts/data-changed.sh) AND parity + coverage stay green, commit the new
 # data/ to master. That push starts release.yml, which bumps, publishes to npm and tags.
 # This workflow never publishes: npm rejects a publish from it (E404 on 2026-12-28), while
 # release.yml is accepted as trusted publisher. If parity fails (a real CCP change broke an
@@ -47,9 +48,10 @@ jobs:
       - name: Detect dataset change
         id: chg
         run: |
-          if git diff --quiet -- data; then
+          CHANGED=$(bash scripts/data-changed.sh)
+          if [ "$CHANGED" = false ]; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
-            echo "No dataset change — up to date."
+            echo "No dataset change (upstream build $(cat data/.build), bundled files identical): nothing to release."
           else
             echo "changed=true" >> "$GITHUB_OUTPUT"
             echo "Dataset changed (new SDE build $(cat data/.build), release $(cat .sde-src/.release))."
